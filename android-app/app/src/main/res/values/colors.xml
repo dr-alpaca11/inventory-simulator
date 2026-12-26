@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_app">#E6EBF1</color>
+    <color name="bg_tile">#FFFFFF</color>
+    <color name="text_primary">#111418</color>
+    <color name="text_secondary">#4A5568</color>
+    <color name="text_muted">#718096</color>
+    <color name="border_subtle">#D5DCE5</color>
+
+    <color name="accent_fridge">#1565C0</color>
+    <color name="accent_cart">#2E7D32</color>
+    <color name="accent_voice">#D84315</color>
+    <color name="accent_lib">#5E35B1</color>
+    <color name="accent_sync">#00796B</color>
+    <color name="accent_settings">#263238</color>
+
+    <color name="lvl_plenty">#1B5E20</color>
+    <color name="lvl_plenty_bg">#E8F5E9</color>
+    <color name="lvl_many">#2E7D32</color>
+    <color name="lvl_many_bg">#F1F8E9</color>
+    <color name="lvl_ok">#B45309</color>
+    <color name="lvl_ok_bg">#FEF3C7</color>
+    <color name="lvl_few">#D84315</color>
+    <color name="lvl_few_bg">#FBE9E7</color>
+    <color name="lvl_none">#C62828</color>
+    <color name="lvl_none_bg">#FFEBEE</color>
+
+    <color name="tts_banner_bg">#EBF5FF</color>
+    <color name="tts_banner_border">#90CDF4</color>
+    <color name="offline_bg">#FFF3CD</color>
+    <color name="offline_text">#7C4D00</color>
+</resources>

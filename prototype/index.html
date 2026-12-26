@@ -1,0 +1,3535 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>家里菜篮 · 安卓 APK 1:1 双机同步交互原型</title>
+  <style>
+    :root {
+      --bg-app: #E6EBF1;
+      --bg-tile: #FFFFFF;
+      --bg-card: #FFFFFF;
+      --text-primary: #111418;
+      --text-secondary: #4A5568;
+      --text-muted: #718096;
+      --border-subtle: #D5DCE5;
+
+      /* Metro 主题色 */
+      --accent-fridge: #1565C0;
+      --accent-cart: #2E7D32;
+      --accent-voice: #D84315;
+      --accent-lib: #5E35B1;
+      --accent-sync: #00796B;
+      --accent-settings: #263238;
+
+      /* 冰箱库存 5 档语义色 */
+      --lvl-plenty: #1B5E20;
+      --lvl-plenty-bg: #E8F5E9;
+      --lvl-many: #2E7D32;
+      --lvl-many-bg: #F1F8E9;
+      --lvl-ok: #B45309;
+      --lvl-ok-bg: #FEF3C7;
+      --lvl-few: #D84315;
+      --lvl-few-bg: #FBE9E7;
+      --lvl-none: #C62828;
+      --lvl-none-bg: #FFEBEE;
+
+      --font-scale: 1; /* 0.92 (中) | 1.0 (大) | 1.14 (超大) */
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      background: #1C232D;
+      color: #E2E8F0;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 18px;
+      gap: 22px;
+      flex-wrap: wrap;
+    }
+
+    /* ======================== 左侧电脑端调试面板 ======================== */
+    .dev-panel {
+      width: 290px;
+      background: #252E3B;
+      border: 1px solid #384456;
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      flex-shrink: 0;
+    }
+
+    .dev-panel h1 {
+      font-size: 18px;
+      font-weight: 800;
+      color: #FFFFFF;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dev-badge {
+      font-size: 11px;
+      background: #2E7D32;
+      color: #fff;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .dev-desc {
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #A0AEC0;
+      margin-bottom: 12px;
+    }
+
+    .dev-group {
+      border-top: 1px solid #364254;
+      padding-top: 12px;
+      margin-top: 12px;
+    }
+
+    .dev-group-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #90CDF4;
+      letter-spacing: 0.4px;
+      margin-bottom: 8px;
+    }
+
+    .dev-btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .dev-btn {
+      flex: 1;
+      min-width: 78px;
+      background: #334052;
+      color: #EDF2F7;
+      border: 1px solid #4A5A70;
+      border-radius: 6px;
+      padding: 7px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    .dev-btn:hover { background: #405067; }
+
+    .dev-btn.active {
+      background: #1565C0;
+      border-color: #4299E1;
+      color: #FFFFFF;
+    }
+
+    .dev-btn.warn.active {
+      background: #C62828;
+      border-color: #FC8181;
+    }
+
+    .ram-meter {
+      background: #1A202C;
+      border: 1px solid #364254;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+
+    .ram-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .ram-bar {
+      height: 7px;
+      background: #2D3748;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .ram-fill {
+      height: 100%;
+      width: 8%;
+      background: #48BB78;
+      transition: width 0.3s;
+    }
+
+    .dev-tips {
+      font-size: 12px;
+      color: #CBD5E0;
+      line-height: 1.6;
+      list-style: none;
+    }
+
+    .dev-tips li {
+      margin-bottom: 5px;
+      padding-left: 13px;
+      position: relative;
+    }
+
+    .dev-tips li::before {
+      content: "•";
+      color: #68D391;
+      position: absolute;
+      left: 0;
+      font-weight: bold;
+    }
+
+    /* ======================== 手机展示舞台（支持单机 / 双机实时同步） ======================== */
+    .phones-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .phone-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .phone-wrap.hidden {
+      display: none;
+    }
+
+    .phone-caption {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #EDF2F7;
+      background: #252E3B;
+      border: 1px solid #384456;
+      padding: 5px 14px;
+      border-radius: 999px;
+    }
+
+    .caption-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .caption-dot.grandma { background: #48BB78; }
+    .caption-dot.grandpa { background: #63B3ED; }
+
+    .sync-bridge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 10px;
+      width: 112px;
+      background: #252E3B;
+      border: 1px dashed #4A5A70;
+      border-radius: 12px;
+      text-align: center;
+      transition: all 0.25s;
+    }
+
+    .sync-bridge.hidden { display: none; }
+
+    .sync-bridge.pulsing {
+      border-color: #48BB78;
+      background: #1F362C;
+      box-shadow: 0 0 22px rgba(72, 187, 120, 0.35);
+    }
+
+    .sync-bridge.offline {
+      border-color: #E53E3E;
+      background: #3A2227;
+    }
+
+    .sync-cloud-icon {
+      font-size: 24px;
+      line-height: 1;
+    }
+
+    .sync-bridge-code {
+      font-size: 14px;
+      font-weight: 800;
+      color: #90CDF4;
+      letter-spacing: 1.5px;
+    }
+
+    .sync-bridge-text {
+      font-size: 11px;
+      color: #CBD5E0;
+      line-height: 1.4;
+    }
+
+    .phone-bezel {
+      width: 386px;
+      height: 790px;
+      background: #0F1216;
+      border-radius: 34px;
+      padding: 11px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 0 0 2px #2E3540;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: width 0.2s, height 0.2s;
+    }
+
+    body.compact-phones .phone-bezel {
+      width: 356px;
+      height: 730px;
+    }
+
+    .phone-screen {
+      flex: 1;
+      background: var(--bg-app);
+      border-radius: 24px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      color: var(--text-primary);
+    }
+
+    /* ======================== Android 状态栏 ======================== */
+    .status-bar {
+      height: 26px;
+      background: #FFFFFF;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: #2D3748;
+      border-bottom: 1px solid #EDF2F7;
+      flex-shrink: 0;
+    }
+
+    .status-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .offline-pill {
+      display: none;
+      background: #C62828;
+      color: #FFF;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+
+    .phone-screen.is-offline .offline-pill {
+      display: inline-block;
+    }
+
+    /* ======================== 顶部 App 标题栏 ======================== */
+    .app-topbar {
+      background: #FFFFFF;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1.5px solid var(--border-subtle);
+      flex-shrink: 0;
+      gap: 8px;
+    }
+
+    .topbar-left {
+      min-width: 0;
+    }
+
+    .app-title-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .app-title {
+      font-size: calc(22px * var(--font-scale));
+      font-weight: 900;
+      color: var(--text-primary);
+      letter-spacing: 0.5px;
+    }
+
+    .role-pill {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .role-pill.grandma {
+      background: #E8F5E9;
+      color: #1B5E20;
+      border: 1px solid #A5D6A7;
+    }
+
+    .role-pill.grandpa {
+      background: #E3F2FD;
+      color: #0D47A1;
+      border: 1px solid #90CAF9;
+    }
+
+    .sync-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      font-weight: 600;
+    }
+
+    .topbar-actions {
+      display: flex;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .top-btn {
+      background: #F1F5F9;
+      border: 1.5px solid #CBD5E1;
+      color: var(--text-primary);
+      border-radius: 6px;
+      padding: 7px 11px;
+      font-size: calc(15px * var(--font-scale));
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.12s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .top-btn:active {
+      background: #E2E8F0;
+      transform: scale(0.96);
+    }
+
+    /* 离线提醒横幅 */
+    .offline-banner {
+      display: none;
+      background: #FFF3CD;
+      color: #7C4D00;
+      border-bottom: 1px solid #F6D860;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .phone-screen.is-offline .offline-banner {
+      display: block;
+    }
+
+    /* 语音播报状态条 */
+    .tts-banner {
+      display: none;
+      background: #EBF5FF;
+      border-bottom: 1.5px solid #90CDF4;
+      padding: 8px 12px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tts-banner.active {
+      display: flex;
+    }
+
+    .tts-banner-info {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0D47A1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tts-banner-btns {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tts-mini-btn {
+      background: #FFFFFF;
+      border: 1.5px solid #1565C0;
+      color: #1565C0;
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .tts-mini-btn.stop {
+      background: #C62828;
+      border-color: #C62828;
+      color: #FFFFFF;
+    }
+
+    /* ======================== 首页 Metro 井字格 ======================== */
+    .screen-body {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .metro-grid-6 {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+      gap: 11px;
+      padding: 12px;
+    }
+
+    .metro-grid-4 {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 13px;
+      padding: 14px;
+    }
+
+    .metro-tile {
+      background: var(--bg-tile);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 6px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 16px 14px 14px;
+      cursor: pointer;
+      text-align: left;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(17, 20, 24, 0.05);
+      transition: transform 0.1s, box-shadow 0.15s, border-color 0.2s;
+    }
+
+    .metro-tile:active {
+      transform: scale(0.97);
+      background: #F8FAFC;
+    }
+
+    .tile-accent {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+    }
+
+    .tile-icon {
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    .metro-grid-4 .tile-icon {
+      width: 54px;
+      height: 54px;
+    }
+
+    .tile-title {
+      font-size: calc(23px * var(--font-scale));
+      font-weight: 900;
+      color: var(--text-primary);
+      line-height: 1.2;
+      margin-top: 6px;
+    }
+
+    .metro-grid-4 .tile-title {
+      font-size: calc(26px * var(--font-scale));
+    }
+
+    .tile-meta {
+      margin-top: 8px;
+      font-size: calc(13.5px * var(--font-scale));
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: #F1F5F9;
+      padding: 4px 8px;
+      border-radius: 4px;
+      line-height: 1.3;
+    }
+
+    .tile-meta.alert {
+      background: #FFEBEE;
+      color: #B71C1C;
+    }
+
+    .tile-meta.good {
+      background: #E8F5E9;
+      color: #1B5E20;
+    }
+
+    .tile-flash {
+      animation: tileFlash 0.9s ease;
+    }
+
+    @keyframes tileFlash {
+      0% { box-shadow: 0 0 0 0 rgba(46, 125, 50, 0.7); border-color: #2E7D32; }
+      50% { box-shadow: 0 0 0 6px rgba(46, 125, 50, 0.15); border-color: #2E7D32; }
+      100% { box-shadow: 0 2px 6px rgba(17, 20, 24, 0.05); border-color: var(--border-subtle); }
+    }
+
+    /* ======================== 二级页通用头部与底部大按钮栏 ======================== */
+    .sub-header {
+      background: #FFFFFF;
+      padding: 11px 14px;
+      border-bottom: 1.5px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .sub-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .sub-bar {
+      width: 6px;
+      height: 24px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .sub-title {
+      font-size: calc(21px * var(--font-scale));
+      font-weight: 900;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sub-header-btns {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mini-action {
+      background: #F1F5F9;
+      border: 1.5px solid #CBD5E1;
+      color: var(--text-primary);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: calc(13.5px * var(--font-scale));
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .mini-action.danger {
+      background: #FFF5F5;
+      border-color: #FEB2B2;
+      color: #C62828;
+    }
+
+    .mini-action.primary {
+      background: #E8F5E9;
+      border-color: #81C784;
+      color: #1B5E20;
+    }
+
+    .bottom-bar {
+      background: #FFFFFF;
+      border-top: 2px solid var(--border-subtle);
+      padding: 10px 12px;
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .giant-btn {
+      flex: 1;
+      min-height: 52px;
+      border-radius: 6px;
+      border: none;
+      font-size: calc(17px * var(--font-scale));
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 0 10px;
+      transition: transform 0.1s;
+    }
+
+    .giant-btn:active { transform: scale(0.97); }
+    .giant-btn.dark { background: #111418; color: #FFFFFF; }
+    .giant-btn.green { background: #2E7D32; color: #FFFFFF; }
+    .giant-btn.blue { background: #1565C0; color: #FFFFFF; }
+    .giant-btn.orange { background: #D84315; color: #FFFFFF; }
+    .giant-btn.red { background: #C62828; color: #FFFFFF; }
+    .giant-btn.outline {
+      background: #F1F5F9;
+      color: #111418;
+      border: 1.5px solid #CBD5E1;
+    }
+
+    /* ======================== 分类筛选条 ======================== */
+    .filter-strip {
+      background: #FFFFFF;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .filter-pill {
+      background: #F1F5F9;
+      border: 1.5px solid #CBD5E1;
+      color: #1E293B;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: calc(14px * var(--font-scale));
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .filter-pill.active {
+      background: #1565C0;
+      border-color: #1565C0;
+      color: #FFFFFF;
+    }
+
+    .filter-pill.alert-tab.active {
+      background: #C62828;
+      border-color: #C62828;
+      color: #FFFFFF;
+    }
+
+    .filter-pill.green-tab.active {
+      background: #2E7D32;
+      border-color: #2E7D32;
+      color: #FFFFFF;
+    }
+
+    /* 超大适老化搜索框 */
+    .search-bar-wrap {
+      background: #FFFFFF;
+      padding: 9px 10px;
+      border-bottom: 1.5px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      height: 44px;
+      border: 2px solid #94A3B8;
+      border-radius: 6px;
+      padding: 0 11px;
+      font-size: calc(17px * var(--font-scale));
+      font-weight: 800;
+      color: var(--text-primary);
+      background: #F8FAFC;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: #1565C0;
+      background: #FFFFFF;
+    }
+
+    .search-clear-btn {
+      height: 44px;
+      padding: 0 11px;
+      border-radius: 6px;
+      border: 1.5px solid #CBD5E1;
+      background: #F1F5F9;
+      color: #111418;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .search-voice-btn {
+      height: 44px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1.5px solid #FFB74D;
+      background: #FFF3E0;
+      color: #E65100;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .catalog-result-card {
+      background: #FFFFFF;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 6px;
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .catalog-name {
+      font-size: calc(19px * var(--font-scale));
+      font-weight: 900;
+      color: var(--text-primary);
+    }
+
+    .catalog-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .catalog-hint {
+      font-size: calc(13px * var(--font-scale));
+      font-weight: 800;
+      color: var(--text-secondary);
+      padding: 2px 2px 4px;
+    }
+
+    .readonly-notice {
+      background: #E3F2FD;
+      color: #0D47A1;
+      border-bottom: 1px solid #90CAF9;
+      padding: 8px 12px;
+      font-size: calc(13.5px * var(--font-scale));
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    /* ======================== 冰箱库存列表卡片 ======================== */
+    .list-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .fridge-card {
+      background: #FFFFFF;
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 12px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+    }
+
+    .fridge-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .fridge-card-readonly .fridge-card-top {
+      margin-bottom: 0;
+    }
+
+    .item-name-block {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .item-name {
+      font-size: calc(21px * var(--font-scale));
+      font-weight: 900;
+      color: var(--text-primary);
+    }
+
+    .cat-tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: #4A5568;
+      background: #EDF2F7;
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+
+    .stock-badge {
+      font-size: calc(14px * var(--font-scale));
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+
+    .stock-plenty { background: var(--lvl-plenty-bg); color: var(--lvl-plenty); border: 1px solid #A5D6A7; }
+    .stock-many   { background: var(--lvl-many-bg);   color: var(--lvl-many);   border: 1px solid #C5E1A5; }
+    .stock-ok     { background: var(--lvl-ok-bg);     color: var(--lvl-ok);     border: 1px solid #FDE68A; }
+    .stock-few    { background: var(--lvl-few-bg);    color: var(--lvl-few);    border: 1px solid #FFAB91; }
+    .stock-none   { background: var(--lvl-none-bg);   color: var(--lvl-none);   border: 1px solid #EF9A9A; }
+
+    /* 一键加入购物车大按钮（冰箱每道菜旁边直接显示） */
+    .add-cart-btn {
+      background: #2E7D32;
+      border: 1.5px solid #1B5E20;
+      color: #FFFFFF;
+      border-radius: 6px;
+      padding: 8px 12px;
+      min-height: 40px;
+      font-size: calc(14.5px * var(--font-scale));
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: 0 2px 4px rgba(46, 125, 50, 0.22);
+      transition: transform 0.1s, background 0.12s;
+    }
+
+    .add-cart-btn:active {
+      transform: scale(0.96);
+      background: #1B5E20;
+    }
+
+    .add-cart-btn.in-cart {
+      background: #E8F5E9;
+      border: 2px solid #2E7D32;
+      color: #1B5E20;
+      box-shadow: none;
+    }
+
+    /* 5 档直点按钮排 */
+    .level-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+
+    .level-btn {
+      background: #F8FAFC;
+      border: 1.5px solid #CBD5E1;
+      color: #334155;
+      border-radius: 5px;
+      padding: 9px 2px;
+      font-size: calc(13.5px * var(--font-scale));
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.12s;
+    }
+
+    .level-btn:active { transform: scale(0.95); }
+    .level-btn.active.lvl-plenty { background: var(--lvl-plenty); border-color: var(--lvl-plenty); color: #FFF; }
+    .level-btn.active.lvl-many   { background: var(--lvl-many);   border-color: var(--lvl-many);   color: #FFF; }
+    .level-btn.active.lvl-ok     { background: var(--lvl-ok);     border-color: var(--lvl-ok);     color: #FFF; }
+    .level-btn.active.lvl-few    { background: var(--lvl-few);    border-color: var(--lvl-few);    color: #FFF; }
+    .level-btn.active.lvl-none   { background: var(--lvl-none);   border-color: var(--lvl-none);   color: #FFF; }
+
+    /* ======================== 买菜车页 ======================== */
+    .big-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #FFFFFF;
+      border-bottom: 1.5px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .big-tab {
+      padding: 11px 6px;
+      border: none;
+      background: #F8FAFC;
+      font-size: calc(16px * var(--font-scale));
+      font-weight: 900;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-bottom: 4px solid transparent;
+    }
+
+    .big-tab.active {
+      background: #FFFFFF;
+      color: #2E7D32;
+      border-bottom-color: #2E7D32;
+    }
+
+    .cart-summary-bar {
+      background: #FFFFFF;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .cart-summary-text {
+      font-size: calc(14px * var(--font-scale));
+      font-weight: 800;
+      color: var(--text-secondary);
+    }
+
+    .cart-card {
+      background: #FFFFFF;
+      border: 1.5px solid var(--border-subtle);
+      border-left: 5px solid #2E7D32;
+      border-radius: 6px;
+      padding: 12px;
+    }
+
+    .cart-card.bought {
+      border-left-color: #94A3B8;
+      background: #F8FAFC;
+      opacity: 0.85;
+    }
+
+    .cart-card-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .cart-name {
+      font-size: calc(22px * var(--font-scale));
+      font-weight: 900;
+      color: var(--text-primary);
+    }
+
+    .cart-card.bought .cart-name {
+      text-decoration: line-through;
+      color: #64748B;
+    }
+
+    .cart-qty-box {
+      background: #E8F5E9;
+      border: 1.5px solid #81C784;
+      color: #1B5E20;
+      font-size: calc(20px * var(--font-scale));
+      font-weight: 900;
+      padding: 6px 12px;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .cart-card.bought .cart-qty-box {
+      background: #E2E8F0;
+      border-color: #CBD5E1;
+      color: #475569;
+    }
+
+    .cart-sub-row {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: calc(13.5px * var(--font-scale));
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    .cart-note {
+      color: #B45309;
+      background: #FEF3C7;
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+
+    .cart-actions {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .cart-act-btn {
+      flex: 1;
+      padding: 9px 6px;
+      border-radius: 6px;
+      border: 1.5px solid #CBD5E1;
+      background: #F8FAFC;
+      font-size: calc(15px * var(--font-scale));
+      font-weight: 800;
+      color: #111418;
+      cursor: pointer;
+    }
+
+    .cart-act-btn.buy-toggle {
+      background: #2E7D32;
+      border-color: #2E7D32;
+      color: #FFFFFF;
+    }
+
+    .cart-act-btn.buy-toggle.is-bought {
+      background: #E2E8F0;
+      border-color: #CBD5E1;
+      color: #334155;
+    }
+
+    .cart-act-btn.remove {
+      flex: 0.7;
+      color: #C62828;
+      background: #FFF5F5;
+      border-color: #FEB2B2;
+    }
+
+    .section-divider {
+      font-size: calc(14px * var(--font-scale));
+      font-weight: 800;
+      color: var(--text-secondary);
+      padding: 4px 2px 0;
+    }
+
+    /* 分类点菜 2列网格 */
+    .pick-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .pick-tile {
+      background: #FFFFFF;
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 13px 10px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .pick-tile:active { background: #F1F5F9; }
+
+    .pick-tile.in-cart {
+      border-color: #2E7D32;
+      background: #F1F8E9;
+    }
+
+    .pick-tile-name {
+      font-size: calc(19px * var(--font-scale));
+      font-weight: 900;
+      color: var(--text-primary);
+    }
+
+    .pick-tile-sub {
+      font-size: calc(12.5px * var(--font-scale));
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .empty-box {
+      background: #FFFFFF;
+      border: 1.5px dashed #CBD5E1;
+      border-radius: 8px;
+      padding: 28px 18px;
+      text-align: center;
+      margin-top: 12px;
+    }
+
+    .empty-box h3 {
+      font-size: calc(20px * var(--font-scale));
+      font-weight: 900;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+
+    .empty-box p {
+      font-size: calc(14.5px * var(--font-scale));
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    /* ======================== 同步页 & 设置页 ======================== */
+    .card-section {
+      background: #FFFFFF;
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 14px;
+    }
+
+    .card-section-title {
+      font-size: calc(17px * var(--font-scale));
+      font-weight: 900;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+    }
+
+    .code-display {
+      background: #E0F2F1;
+      border: 2px solid #00796B;
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    .code-digits {
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: 6px;
+      color: #004D40;
+    }
+
+    .sync-log-item {
+      padding: 8px 0;
+      border-bottom: 1px solid #EDF2F7;
+      font-size: calc(14px * var(--font-scale));
+      color: var(--text-primary);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sync-log-item:last-child { border-bottom: none; }
+
+    .sync-log-time {
+      color: var(--text-muted);
+      font-size: 12px;
+      white-space: nowrap;
+      font-weight: 700;
+    }
+
+    .seg-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .seg-btn {
+      background: #F8FAFC;
+      border: 2px solid #CBD5E1;
+      border-radius: 6px;
+      padding: 11px 6px;
+      font-size: calc(16px * var(--font-scale));
+      font-weight: 900;
+      color: #1E293B;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: #1565C0;
+      border-color: #1565C0;
+      color: #FFFFFF;
+    }
+
+    .voice-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .voice-btn {
+      background: #F8FAFC;
+      border: 2px solid #CBD5E1;
+      border-radius: 6px;
+      padding: 10px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .voice-btn.active {
+      background: #EBF5FF;
+      border-color: #1565C0;
+    }
+
+    .voice-btn-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .voice-name {
+      font-size: calc(17px * var(--font-scale));
+      font-weight: 900;
+      color: var(--text-primary);
+    }
+
+    .voice-tag {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .voice-tag.female { background: #FCE7F3; color: #9D174D; }
+    .voice-tag.male   { background: #DBEAFE; color: #1E40AF; }
+
+    .voice-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    /* ======================== 手机内部模态弹窗（填数量 / 新增菜 / 清空确认） ======================== */
+    .phone-modal-mask {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.62);
+      z-index: 40;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    .phone-modal-mask.open {
+      display: flex;
+    }
+
+    .phone-modal {
+      width: 100%;
+      background: #FFFFFF;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      max-height: 92%;
+      overflow-y: auto;
+    }
+
+    .modal-title {
+      font-size: calc(21px * var(--font-scale));
+      font-weight: 900;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .modal-sub {
+      font-size: calc(13.5px * var(--font-scale));
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+
+    .qty-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #F1F5F9;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 8px;
+      padding: 8px;
+      margin-bottom: 10px;
+    }
+
+    .step-btn {
+      width: 58px;
+      height: 52px;
+      border-radius: 6px;
+      border: none;
+      background: #111418;
+      color: #FFFFFF;
+      font-size: 28px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .step-btn:active { opacity: 0.85; }
+
+    .qty-readout {
+      flex: 1;
+      text-align: center;
+      font-size: 28px;
+      font-weight: 900;
+      color: #1B5E20;
+    }
+
+    .quick-num-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .quick-num {
+      background: #F8FAFC;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 6px;
+      padding: 8px 0;
+      font-size: 16px;
+      font-weight: 900;
+      color: #111418;
+      cursor: pointer;
+    }
+
+    .quick-num.active {
+      background: #2E7D32;
+      border-color: #2E7D32;
+      color: #FFFFFF;
+    }
+
+    .unit-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .unit-btn {
+      background: #F8FAFC;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 6px;
+      padding: 9px 0;
+      font-size: 16px;
+      font-weight: 900;
+      color: #111418;
+      cursor: pointer;
+    }
+
+    .unit-btn.active {
+      background: #1565C0;
+      border-color: #1565C0;
+      color: #FFFFFF;
+    }
+
+    .big-input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 2px solid #CBD5E1;
+      border-radius: 6px;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+      outline: none;
+    }
+
+    .big-input:focus { border-color: #1565C0; }
+
+    .chip-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .note-chip {
+      background: #FEF3C7;
+      border: 1.5px solid #F59E0B;
+      color: #92400E;
+      border-radius: 5px;
+      padding: 5px 9px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .note-chip.active {
+      background: #D97706;
+      border-color: #B45309;
+      color: #FFFFFF;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: #F8FAFC;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .check-box-vis {
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      border: 2px solid #94A3B8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 900;
+      flex-shrink: 0;
+      background: #FFFFFF;
+      color: #FFFFFF;
+    }
+
+    .check-row.checked .check-box-vis {
+      background: #1565C0;
+      border-color: #1565C0;
+    }
+
+    .manage-notice {
+      background: #FFF5F5;
+      color: #9B2C2C;
+      border-bottom: 1px solid #FEB2B2;
+      padding: 8px 12px;
+      font-size: calc(13px * var(--font-scale));
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .modal-btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    /* Toast 提示 */
+    .phone-toast {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 76px;
+      background: rgba(17, 20, 24, 0.92);
+      color: #FFFFFF;
+      padding: 11px 14px;
+      border-radius: 8px;
+      font-size: 14.5px;
+      font-weight: 800;
+      text-align: center;
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: all 0.2s;
+    }
+
+    .phone-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ======================== 左侧电脑端调试面板 ======================== -->
+  <aside class="dev-panel">
+    <h1>家里菜篮 <span class="dev-badge">阶段 1 原型</span></h1>
+    <p class="dev-desc">
+      与爷爷「全球今日」同款 Win8 白色大方块风格。支持 <b>双机同屏实时同步演示</b>：你在奶奶手机上改库存、加买菜车或清空买菜车，右侧爷爷手机会立即同步！
+    </p>
+
+    <div class="dev-group">
+      <div class="dev-group-title">1. 视图模式（推荐双机同屏看同步）</div>
+      <div class="dev-btn-row">
+        <button class="dev-btn active" id="viewDual" onclick="setViewMode('dual')">双机实时同步</button>
+        <button class="dev-btn" id="viewGrandma" onclick="setViewMode('grandma')">只看奶奶端</button>
+        <button class="dev-btn" id="viewGrandpa" onclick="setViewMode('grandpa')">只看爷爷端</button>
+      </div>
+      <div class="dev-btn-row" style="margin-top:7px;">
+        <button class="dev-btn" id="toggleCompact" onclick="toggleCompactMode()">紧凑尺寸（适合小屏 Mac）</button>
+      </div>
+    </div>
+
+    <div class="dev-group">
+      <div class="dev-group-title">2. 适老化字号预览</div>
+      <div class="dev-btn-row">
+        <button class="dev-btn" id="fontBtn0" onclick="setFontTier(0)">中号</button>
+        <button class="dev-btn active" id="fontBtn1" onclick="setFontTier(1)">大号(默认)</button>
+        <button class="dev-btn" id="fontBtn2" onclick="setFontTier(2)">超大号</button>
+      </div>
+    </div>
+
+    <div class="dev-group">
+      <div class="dev-group-title">3. 出门买菜网络模拟（爷爷端）</div>
+      <div class="dev-btn-row">
+        <button class="dev-btn active" id="netOnline" onclick="setGrandpaOffline(false)">联网实时同步</button>
+        <button class="dev-btn warn" id="netOffline" onclick="setGrandpaOffline(true)">菜市场断网离线</button>
+      </div>
+    </div>
+
+    <div class="dev-group">
+      <div class="dev-group-title">4. 4GB 老手机内存占用预估</div>
+      <div class="ram-meter">
+        <div class="ram-row">
+          <span>原生轻量 APK 常驻</span>
+          <strong id="ramLabel" style="color:#68D391;">32 MB / 4096 MB</strong>
+        </div>
+        <div class="ram-bar"><div class="ram-fill" id="ramFill" style="width: 6%;"></div></div>
+      </div>
+    </div>
+
+    <div class="dev-group">
+      <div class="dev-group-title">推荐上手测试流程</div>
+      <ul class="dev-tips">
+        <li><b>奶奶端 → 冰箱库存</b>：每道菜下方 5 档直点，右上直接点 <b>「🛒 加入购物车」</b>；点底部「查看购物车」进去后，底部左键会自动变成 <b>「← 返回冰箱」</b> 并记住滚动位置。</li>
+        <li><b>570 种内置菜名库秒搜</b>：在「冰箱库存」「买菜购物车 → 搜菜加入」「菜名搜索库」顶部输 1–2 个字（如 <b>排骨、茄、菇、虾、蒜</b>）立刻搜出菜名。</li>
+        <li><b>看右侧爷爷手机</b>：点进「今天要买」，奶奶刚加的菜已自动出现，爷爷点 <b>「已买好」</b> 会同步回奶奶手机。</li>
+        <li><b>清空购物车 &amp; 冰箱管理</b>：购物车支持「清已买 / 清空全部」二次确认；冰箱顶部点「管理移除」可安全移出不再记录的菜。</li>
+        <li><b>真人语音播报</b>：点「语音念清单 / 听买菜清单」试听微软神经网络真人声，播报条点「换男女声」可实时切换主播。</li>
+      </ul>
+      <div class="dev-btn-row" style="margin-top:10px;">
+        <button class="dev-btn" onclick="resetDemoData()">恢复初始演示数据</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ======================== 右侧双手机实时联动舞台 ======================== -->
+  <main class="phones-stage">
+    <!-- 左：奶奶手机（管家模式） -->
+    <section class="phone-wrap" id="wrapGrandma">
+      <div class="phone-caption">
+        <span class="caption-dot grandma"></span>
+        <span>奶奶的手机 · 管家模式（管冰箱 &amp; 买菜车）</span>
+      </div>
+      <div class="phone-bezel">
+        <div class="phone-screen" id="screenGrandma"></div>
+      </div>
+    </section>
+
+    <!-- 中间：家庭云端同步桥 -->
+    <div class="sync-bridge" id="syncBridge">
+      <div class="sync-cloud-icon" id="syncBridgeIcon">☁️</div>
+      <div class="sync-bridge-code" id="syncBridgeCode">863920</div>
+      <div class="sync-bridge-text" id="syncBridgeText">Wi-Fi / 流量<br/>双向实时同步</div>
+    </div>
+
+    <!-- 右：爷爷手机（查看 / 买菜模式） -->
+    <section class="phone-wrap" id="wrapGrandpa">
+      <div class="phone-caption">
+        <span class="caption-dot grandpa"></span>
+        <span>爷爷的手机 · 买菜/查看模式（同步奶奶数据）</span>
+      </div>
+      <div class="phone-bezel">
+        <div class="phone-screen" id="screenGrandpa"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ======================== 常量与初始数据 ========================
+    const STORAGE_KEY = 'jiali_cailan_proto_v1';
+
+    const CATEGORIES = ['蔬菜', '肉禽蛋', '水产豆制品', '水果', '粮油调料'];
+
+    // ======================== 内置庞大中文菜名库（320+ 常见家庭食材，纯名称离线秒搜） ========================
+    const RAW_FOOD_DICT = {
+      '蔬菜': [
+        '上海青','小油菜','大白菜','娃娃菜','小白菜','鸡毛菜','空心菜','菠菜','生菜','油麦菜',
+        '茼蒿','苋菜','木耳菜','芥兰','菜心','芹菜','西芹','香菜','韭菜','韭黄',
+        '蒜苗','蒜苔','青蒜','大葱','小葱','洋葱','红洋葱','紫甘蓝','包菜','卷心菜',
+        '手撕包菜','西兰花','花菜','有机花菜','西红柿','番茄','圣女果','黄瓜','水果黄瓜','丝瓜',
+        '苦瓜','冬瓜','南瓜','贝贝南瓜','西葫芦','角瓜','茄子','长茄子','圆茄子','青椒',
+        '尖椒','螺丝椒','线椒','小米辣','彩椒','甜椒','红椒','杭椒','土豆','马铃薯',
+        '红薯','紫薯','山药','铁棍山药','芋头','荔浦芋头','莲藕','白萝卜','胡萝卜','青萝卜',
+        '水萝卜','樱桃萝卜','莴笋','竹笋','春笋','冬笋','芦笋','茭白','荸荠','马蹄',
+        '四季豆','豆角','豇豆','荷兰豆','甜豆','毛豆','豌豆','蚕豆','扁豆','刀豆',
+        '玉米','甜玉米','糯玉米','秋葵','佛手瓜','茨菇','百合','魔芋','蕨菜','马兰头',
+        '香椿','荠菜','蒲公英','苦菊','冰草','芥菜','雪里红','儿菜','榨菜头','姜',
+        '生姜','老姜','仔姜','大蒜','独头蒜','红葱头','香菇','平菇','金针菇','杏鲍菇',
+        '茶树菇','白玉菇','蟹味菇','口蘑','草菇','滑子菇','鸡腿菇','猴头菇','竹荪','新鲜木耳',
+        '鲜银耳','海鲜菇','鹿茸菇','松茸','牛肝菌','豆芽','绿豆芽','黄豆芽','黑豆芽','花生芽'
+      ],
+      '肉禽蛋': [
+        '猪五花肉','五花肉','猪肋排','排骨','猪筒骨','猪大骨','猪前腿肉','猪后腿肉','猪里脊','猪梅花肉',
+        '猪肉馅','肉末','猪蹄','猪肘子','猪肚','猪腰','猪肝','猪心','猪大肠','猪耳朵',
+        '猪头肉','猪皮','猪血','腊肉','咸肉','香肠','腊肠','广式腊肠','川味腊肠','培根',
+        '火腿','午餐肉','肉丸','牛肉','牛腩','牛腱子','牛里脊','肥牛卷','牛肉馅','牛排',
+        '牛尾','牛筋','牛百叶','毛肚','牛肉丸','羊肉','羊排','羊腿肉','羊肉卷','羊蝎子',
+        '土鸡','三黄鸡','乌鸡','老母鸡','童子鸡','鸡胸肉','鸡腿','琵琶腿','鸡翅中','鸡翅根',
+        '鸡爪','凤爪','鸡胗','鸡心','鸡架','老鸭','嫩鸭','鸭腿','鸭翅','鸭掌',
+        '鸭脖','鸭血','鸭肠','板鸭','咸水鸭','鹅肉','乳鸽','鹌鹑','鸡蛋','土鸡蛋',
+        '柴鸡蛋','草鸡蛋','鸭蛋','咸鸭蛋','皮蛋','松花蛋','鹌鹑蛋','鹅蛋','鲜牛奶','纯牛奶',
+        '酸奶','老酸奶','羊奶','奶酪','黄油','淡奶油'
+      ],
+      '水产豆制品': [
+        '鲫鱼','新鲜鲫鱼','草鱼','鲤鱼','鲢鱼','花鲢鱼头','黑鱼','乌鱼','鲈鱼','桂鱼',
+        '鳜鱼','鳊鱼','武昌鱼','黄颡鱼','昂刺鱼','鲶鱼','泥鳅','黄鳝','鳗鱼','带鱼',
+        '黄花鱼','小黄鱼','大黄鱼','鲳鱼','平鱼','鲅鱼','马鲛鱼','秋刀鱼','多宝鱼','石斑鱼',
+        '三文鱼','鳕鱼','银鳕鱼','龙利鱼','巴沙鱼','沙丁鱼','凤尾鱼','银鱼','河虾','基围虾',
+        '明虾','青虾','黑虎虾','皮皮虾','小龙虾','虾仁','大闸蟹','梭子蟹','花蟹','青蟹',
+        '花蛤','蛤蜊','文蛤','蛏子','生蚝','牡蛎','扇贝','海虹','青口贝','鲍鱼',
+        '田螺','海螺','鱿鱼','墨鱼','章鱼','八爪鱼','海参','海蜇','海带','紫菜',
+        '裙带菜','鱼丸','虾滑','蟹柳','老豆腐','北豆腐','嫩豆腐','南豆腐','内酯豆腐','日本豆腐',
+        '千页豆腐','冻豆腐','油豆腐','豆腐泡','豆干','香干','熏干','千张','百叶','豆腐皮',
+        '腐竹','素鸡','面筋','油面筋','烤麸','豆浆','魔芋丝','魔芋结','凉粉','米豆腐'
+      ],
+      '水果': [
+        '红富士苹果','苹果','雪梨','香梨','鸭梨','丰水梨','皇冠梨','秋月梨','香蕉','小米蕉',
+        '橘子','砂糖橘','沃柑','丑橘','耙耙柑','芦柑','脐橙','血橙','冰糖橙','柚子',
+        '红心柚','西柚','柠檬','青柠','葡萄','巨峰葡萄','阳光玫瑰','提子','红提','青提',
+        '西瓜','麒麟瓜','哈密瓜','甜瓜','羊角蜜','白兰瓜','草莓','蓝莓','桑葚','覆盆子',
+        '樱桃','车厘子','水蜜桃','油桃','黄桃','蟠桃','李子','西梅','杏子','琵琶',
+        '枇杷','杨梅','荔枝','龙眼','桂圆','芒果','台农芒','凯特芒','菠萝','凤梨',
+        '猕猴桃','奇异果','火龙果','红心火龙果','榴莲','山竹','百香果','木瓜','椰子','柿子',
+        '脆柿','石榴','软籽石榴','鲜枣','冬枣','山楂','甘蔗','牛油果','无花果','莲雾',
+        '芭乐','番石榴','杨桃','金桔'
+      ],
+      '粮油调料': [
+        '东北大米','大米','丝苗米','泰国香米','糯米','黑米','糙米','小米','黄小米','高粱米',
+        '玉米碴','燕麦片','薏米','红豆','绿豆','黑豆','黄豆','芸豆','鹰嘴豆','花生米',
+        '黑芝麻','白芝麻','核桃','红枣','枸杞','桂圆干','葡萄干','莲子','百合干','干木耳',
+        '干银耳','干香菇','干花菇','干茶树菇','干海带','干紫菜','虾皮','干贝','瑶柱','海米',
+        '笋干','梅干菜','腐竹干','粉丝','龙口粉丝','红薯粉条','宽粉','米粉','河粉','年糕',
+        '挂面','手擀面','拉面','意面','面粉','高筋面粉','低筋面粉','玉米面','糯米粉','生粉',
+        '玉米淀粉','红薯淀粉','面包糠','饺子皮','馄饨皮','馒头','包子','花卷','油条','汤圆',
+        '水饺','混沌','花生油','菜籽油','玉米油','葵花籽油','大豆油','橄榄油','香油','芝麻油',
+        '花椒油','藤椒油','辣椒油','猪油','食用盐','海盐','低钠盐','白砂糖','绵白糖','冰糖',
+        '红糖','蜂蜜','生抽酱油','生抽','老抽','味极鲜','蒸鱼豉油','蚝油','陈醋','米醋',
+        '白醋','香醋','料酒','黄酒','花雕酒','米酒','醪糟','豆瓣酱','郫县豆瓣酱','甜面酱',
+        '黄豆酱','海鲜酱','芝麻酱','花生酱','番茄酱','辣椒酱','老干妈','腐乳','豆腐乳','豆豉',
+        '鸡精','味精','松鲜鲜','十三香','五香粉','胡椒粉','白胡椒粉','黑胡椒粉','孜然粉','辣椒粉',
+        '咖喱块','火锅底料','酸菜鱼调料','花椒','麻椒','八角','桂皮','香叶','小茴香','干辣椒',
+        '草果','丁香','陈皮','榨菜','酸菜','雪菜','泡菜','萝卜干','橄榄菜','梅子酱'
+      ],
+    };
+
+    const DEFAULT_UNIT_BY_CAT = {
+      '蔬菜': '斤',
+      '肉禽蛋': '斤',
+      '水产豆制品': '斤',
+      '水果': '斤',
+      '粮油调料': '袋',
+    };
+
+    function inferUnit(name, cat) {
+      if (/(油|酱油|生抽|老抽|醋|料酒|黄酒|蚝油|老干妈|腐乳|蜂蜜|番茄酱|牛奶|酸奶)/.test(name)) return '瓶';
+      if (/(鸡蛋|鸭蛋|皮蛋|鹌鹑蛋|豆腐|牛奶|酸奶|蓝莓|草莓)/.test(name)) return '盒';
+      if (/(大米|面粉|盐|挂面|水饺|汤圆|糖|粉丝|淀粉|榨菜)/.test(name)) return '袋';
+      if (/(上海青|油菜|青菜|菠菜|生菜|油麦菜|茼蒿|空心菜|韭菜|香菜|大葱|小葱|芹菜|香蕉)/.test(name)) return '把';
+      if (/(白菜|娃娃菜|包菜|卷心菜|西兰花|花菜|生菜|大蒜)/.test(name)) return '颗';
+      if (/(西瓜|椰子|榴莲|柚子|玉米|馒头|包子|鸡蛋|牛油果)/.test(name)) return '个';
+      return DEFAULT_UNIT_BY_CAT[cat] || '斤';
+    }
+
+    // 展平去重生成完整内置菜名库
+    const FOOD_CATALOG = (() => {
+      const seen = new Set();
+      const out = [];
+      for (const cat of CATEGORIES) {
+        for (const name of (RAW_FOOD_DICT[cat] || [])) {
+          if (!seen.has(name)) {
+            seen.add(name);
+            out.push({ name, category: cat, defaultUnit: inferUnit(name, cat) });
+          }
+        }
+      }
+      return out;
+    })();
+
+    const LEVELS = [
+      { key: 'plenty', label: '非常多' },
+      { key: 'many',   label: '很多' },
+      { key: 'ok',     label: '还好' },
+      { key: 'few',    label: '很少' },
+      { key: 'none',   label: '没有' },
+    ];
+
+    const UNITS = ['斤', '两', '个', '把', '袋', '瓶', '盒', '颗', '条', '块'];
+    const WEIGHT_UNITS = new Set(['斤', '两']);
+    const QUICK_NOTES = ['挑嫩一点', '挑熟一点', '切好块', '不要太肥', '买新鲜的'];
+
+    const PAGE_BACK_NAMES = {
+      home: '首页',
+      fridge: '冰箱',
+      cart: '购物车',
+      library: '菜名库',
+      sync: '家庭同步',
+      settings: '设置',
+    };
+
+    const VOICES = {
+      xiaoxiao: { name: '晓晓', gender: '女主播', isFemale: true,  desc: '温暖亲切 · 推荐默认' },
+      xiaoyi:   { name: '晓伊', gender: '女声',   isFemale: true,  desc: '清亮干净 · 吐字清楚' },
+      yunjian:  { name: '云健', gender: '男主播', isFemale: false, desc: '浑厚铿锵 · 爷爷同款' },
+      yunyang:  { name: '云扬', gender: '男声',   isFemale: false, desc: '新闻播音腔 · 沉稳' },
+    };
+    const VOICE_ORDER = ['xiaoxiao', 'yunjian', 'xiaoyi', 'yunyang'];
+    const SPEECH_RATES = [
+      { label: '慢速', rate: 0.85 },
+      { label: '适中', rate: 1.0 },
+      { label: '较快', rate: 1.15 },
+    ];
+
+    function createInitialData() {
+      return {
+        familyCode: '863920',
+        version: 1,
+        cartModifiedFromDemo: false,
+        fridgeModifiedFromDemo: false,
+        lastSyncTime: '刚刚',
+        items: [
+          { id: 'i1',  name: '上海青',   category: '蔬菜',       defaultUnit: '把', stock: 'few' },
+          { id: 'i2',  name: '西红柿',   category: '蔬菜',       defaultUnit: '斤', stock: 'few' },
+          { id: 'i3',  name: '土豆',     category: '蔬菜',       defaultUnit: '斤', stock: 'many' },
+          { id: 'i4',  name: '黄瓜',     category: '蔬菜',       defaultUnit: '斤', stock: 'ok' },
+          { id: 'i5',  name: '大白菜',   category: '蔬菜',       defaultUnit: '颗', stock: 'plenty' },
+          { id: 'i6',  name: '生姜',     category: '蔬菜',       defaultUnit: '块', stock: 'many' },
+          { id: 'i7',  name: '大葱',     category: '蔬菜',       defaultUnit: '把', stock: 'ok' },
+          { id: 'i8',  name: '猪肋排',   category: '肉禽蛋',     defaultUnit: '斤', stock: 'none' },
+          { id: 'i9',  name: '五花肉',   category: '肉禽蛋',     defaultUnit: '斤', stock: 'ok' },
+          { id: 'i10', name: '土鸡蛋',   category: '肉禽蛋',     defaultUnit: '盒', stock: 'none' },
+          { id: 'i11', name: '鲜牛奶',   category: '肉禽蛋',     defaultUnit: '盒', stock: 'many' },
+          { id: 'i12', name: '嫩豆腐',   category: '水产豆制品', defaultUnit: '盒', stock: 'ok' },
+          { id: 'i13', name: '新鲜鲫鱼', category: '水产豆制品', defaultUnit: '条', stock: 'none' },
+          { id: 'i14', name: '红富士苹果', category: '水果',     defaultUnit: '斤', stock: 'plenty' },
+          { id: 'i15', name: '香蕉',     category: '水果',       defaultUnit: '把', stock: 'ok' },
+          { id: 'i16', name: '橘子',     category: '水果',       defaultUnit: '斤', stock: 'many' },
+          { id: 'i17', name: '东北大米', category: '粮油调料',   defaultUnit: '袋', stock: 'plenty' },
+          { id: 'i18', name: '花生油',   category: '粮油调料',   defaultUnit: '瓶', stock: 'many' },
+          { id: 'i19', name: '生抽酱油', category: '粮油调料',   defaultUnit: '瓶', stock: 'few' },
+          { id: 'i20', name: '食用盐',   category: '粮油调料',   defaultUnit: '袋', stock: 'ok' },
+        ],
+        cart: [
+          { id: 'c1', itemId: 'i1',  name: '上海青', qty: 2,   unit: '把', note: '',           bought: false },
+          { id: 'c2', itemId: 'i2',  name: '西红柿', qty: 2,   unit: '斤', note: '挑熟透一点的', bought: false },
+          { id: 'c3', itemId: 'i8',  name: '猪肋排', qty: 1.5, unit: '斤', note: '',           bought: false },
+          { id: 'c4', itemId: 'i10', name: '土鸡蛋', qty: 1,   unit: '盒', note: '',           bought: false },
+          { id: 'c5', itemId: 'i6',  name: '生姜',   qty: 1,   unit: '块', note: '',           bought: true  },
+        ],
+        syncLogs: [
+          { time: '09:18', text: '爷爷在菜市场勾选了「生姜」已买' },
+          { time: '08:42', text: '奶奶把「猪肋排 1.5斤」加入买菜车' },
+          { time: '08:40', text: '奶奶将「西红柿」冰箱库存改为 很少' },
+          { time: '08:35', text: '两台手机已通过家庭口令 863920 完成云端同步' },
+        ],
+      };
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return createInitialData();
+    }
+
+    let cloudData = loadData();
+    // 爷爷手机离线缓存快照（用于真实模拟菜市场断网离线）
+    let grandpaCachedData = JSON.parse(JSON.stringify(cloudData));
+    let grandpaOffline = false;
+    let grandpaPendingChecks = []; // 离线期间爷爷勾选的变更队列
+
+    const uiPrefs = {
+      viewMode: 'dual', // 'dual' | 'grandma' | 'grandpa'
+      fontTier: Number(localStorage.getItem('jlcl_font') ?? 1),
+      voice: localStorage.getItem('jlcl_voice') || 'xiaoxiao',
+      speechRate: Number(localStorage.getItem('jlcl_rate') ?? 1),
+    };
+
+    // 两台手机各自的导航栈与页面状态
+    const phones = {
+      grandma: {
+        id: 'grandma',
+        role: 'grandma',
+        page: 'home',          // home | fridge | cart | library | sync | settings
+        history: ['home'],
+        fridgeFilter: '全部',   // 全部 | 快没了 | 蔬菜 | ...
+        fridgeQuery: '',
+        fridgeManageMode: false,
+        cartTab: 'list',       // list | pick
+        pickCat: '蔬菜',
+        pickQuery: '',
+        libCat: '蔬菜',
+        libQuery: '',
+        scrollMap: {},
+        lastScrollKey: '',
+        modal: null,
+        toastTimer: null,
+      },
+      grandpa: {
+        id: 'grandpa',
+        role: 'grandpa',
+        page: 'home',          // home | cart | fridge | settings
+        history: ['home'],
+        fridgeFilter: '全部',
+        fridgeQuery: '',
+        scrollMap: {},
+        lastScrollKey: '',
+        modal: null,
+        toastTimer: null,
+      },
+    };
+
+    // ======================== 语音播报引擎（微软神经网络 MP3 + 动态回退） ========================
+    let currentAudio = null;
+    let speakingPhoneId = null;
+    let speakingKind = null; // 'shop' | 'low' | 'sample'
+
+    function stopSpeech() {
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+        currentAudio = null;
+      }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      speakingPhoneId = null;
+      speakingKind = null;
+      renderAll();
+    }
+
+    function playNeuralFile(filename, phoneId, kind, fallbackText) {
+      stopSpeech();
+      speakingPhoneId = phoneId;
+      speakingKind = kind;
+      renderAll();
+
+      const audio = new Audio(`audio/${filename}`);
+      audio.playbackRate = SPEECH_RATES[uiPrefs.speechRate].rate;
+      currentAudio = audio;
+      audio.onended = () => {
+        if (currentAudio === audio) {
+          speakingPhoneId = null;
+          speakingKind = null;
+          currentAudio = null;
+          renderAll();
+        }
+      };
+      audio.onerror = () => {
+        speakWithBrowserTTS(fallbackText, phoneId, kind);
+      };
+      audio.play().catch(() => {
+        speakWithBrowserTTS(fallbackText, phoneId, kind);
+      });
+    }
+
+    function speakWithBrowserTTS(text, phoneId, kind) {
+      stopSpeech();
+      speakingPhoneId = phoneId;
+      speakingKind = kind;
+      renderAll();
+      if (!('speechSynthesis' in window)) {
+        showToast(phoneId, '当前浏览器不支持语音播报');
+        speakingPhoneId = null;
+        renderAll();
+        return;
+      }
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'zh-CN';
+      utter.rate = SPEECH_RATES[uiPrefs.speechRate].rate;
+      utter.onend = () => {
+        speakingPhoneId = null;
+        speakingKind = null;
+        renderAll();
+      };
+      utter.onerror = () => {
+        speakingPhoneId = null;
+        speakingKind = null;
+        renderAll();
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function buildCartSpeechText(data) {
+      const unbought = data.cart.filter(c => !c.bought);
+      const bought = data.cart.filter(c => c.bought);
+      if (data.cart.length === 0) {
+        return '今天的买菜车现在是空的，还没有添加要买的菜。';
+      }
+      if (unbought.length === 0) {
+        return `太棒了！今天买菜车里的 ${bought.length} 样菜都已经全部买好了。`;
+      }
+      const parts = unbought.map((c, idx) => {
+        const noteStr = c.note ? `，备注：${c.note}` : '';
+        return `第 ${idx + 1} 样，${c.name}，买 ${formatQty(c.qty)} ${c.unit}${noteStr}`;
+      });
+      const tail = bought.length > 0 ? `。另外有 ${bought.length} 样已经买好了。` : '。';
+      return `今天买菜车，还有 ${unbought.length} 样没买：${parts.join('；')}${tail}`;
+    }
+
+    function buildLowStockSpeechText(data) {
+      const noneItems = data.items.filter(i => i.stock === 'none').map(i => i.name);
+      const fewItems = data.items.filter(i => i.stock === 'few').map(i => i.name);
+      if (!noneItems.length && !fewItems.length) {
+        return '冰箱里的食材都很充足，目前没有缺货的菜。';
+      }
+      let msg = '为您播报冰箱里快没了的食材：';
+      if (noneItems.length) msg += `已经没有的有：${noneItems.join('、')}。`;
+      if (fewItems.length) msg += `现在很少的有：${fewItems.join('、')}。`;
+      return msg;
+    }
+
+    function speakCart(phoneId, forceRestart) {
+      if (!forceRestart && speakingPhoneId === phoneId && speakingKind === 'shop') {
+        stopSpeech();
+        return;
+      }
+      const data = getPhoneData(phoneId);
+      const text = buildCartSpeechText(data);
+      if (!data.cartModifiedFromDemo) {
+        playNeuralFile(`shop_${uiPrefs.voice}.mp3`, phoneId, 'shop', text);
+      } else {
+        showToast(phoneId, '播报自定义清单（真机 APK 全量走微软真人语音）');
+        speakWithBrowserTTS(text, phoneId, 'shop');
+      }
+    }
+
+    function speakLowStock(phoneId, forceRestart) {
+      if (!forceRestart && speakingPhoneId === phoneId && speakingKind === 'low') {
+        stopSpeech();
+        return;
+      }
+      const data = getPhoneData(phoneId);
+      const text = buildLowStockSpeechText(data);
+      if (!data.fridgeModifiedFromDemo) {
+        playNeuralFile(`low_${uiPrefs.voice}.mp3`, phoneId, 'low', text);
+      } else {
+        speakWithBrowserTTS(text, phoneId, 'low');
+      }
+    }
+
+    function auditionVoice(voiceKey, phoneId) {
+      uiPrefs.voice = voiceKey;
+      localStorage.setItem('jlcl_voice', voiceKey);
+      const fallback = `您好，我是${VOICES[voiceKey].name}，欢迎使用家里菜篮。`;
+      playNeuralFile(`sample_${voiceKey}.mp3`, phoneId, 'sample', fallback);
+    }
+
+    function cycleVoice(phoneId) {
+      const idx = VOICE_ORDER.indexOf(uiPrefs.voice);
+      const next = VOICE_ORDER[(idx + 1) % VOICE_ORDER.length];
+      uiPrefs.voice = next;
+      localStorage.setItem('jlcl_voice', next);
+      const kind = speakingKind || 'shop';
+      if (kind === 'shop') speakCart(phoneId, true);
+      else if (kind === 'low') speakLowStock(phoneId, true);
+      else auditionVoice(next, phoneId);
+    }
+
+    // ======================== 数据同步与持久化 ========================
+    function nowHHMM() {
+      const d = new Date();
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    function getPhoneData(phoneId) {
+      if (phoneId === 'grandpa' && grandpaOffline) {
+        return grandpaCachedData;
+      }
+      return cloudData;
+    }
+
+    function saveAndSync(logText, sourcePhoneId) {
+      cloudData.version += 1;
+      cloudData.lastSyncTime = nowHHMM() + ' 刚刚';
+      if (logText) {
+        cloudData.syncLogs.unshift({ time: nowHHMM(), text: logText });
+        if (cloudData.syncLogs.length > 20) cloudData.syncLogs.pop();
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudData));
+
+      if (!grandpaOffline) {
+        grandpaCachedData = JSON.parse(JSON.stringify(cloudData));
+        pulseSyncBridge(logText || '双向数据已实时同步');
+      } else {
+        updateSyncBridgeUI();
+      }
+      renderAll();
+
+      // 让对端手机相关方块轻闪一下，直观看到实时同步效果
+      const otherId = sourcePhoneId === 'grandma' ? 'grandpa' : 'grandma';
+      if (!(otherId === 'grandpa' && grandpaOffline)) {
+        const otherScreen = document.getElementById(otherId === 'grandma' ? 'screenGrandma' : 'screenGrandpa');
+        if (otherScreen) {
+          otherScreen.querySelectorAll('.metro-tile').forEach((el, idx) => {
+            if (idx <= 2) {
+              el.classList.remove('tile-flash');
+              void el.offsetWidth;
+              el.classList.add('tile-flash');
+            }
+          });
+        }
+      }
+    }
+
+    function pulseSyncBridge(msg) {
+      const b = document.getElementById('syncBridge');
+      const txt = document.getElementById('syncBridgeText');
+      if (!b) return;
+      b.classList.remove('offline');
+      b.classList.add('pulsing');
+      txt.innerHTML = '⚡ 同步成功<br/>' + escapeHtml(msg.slice(0, 14));
+      clearTimeout(b._t);
+      b._t = setTimeout(() => {
+        b.classList.remove('pulsing');
+        updateSyncBridgeUI();
+      }, 1500);
+    }
+
+    function updateSyncBridgeUI() {
+      const b = document.getElementById('syncBridge');
+      const icon = document.getElementById('syncBridgeIcon');
+      const txt = document.getElementById('syncBridgeText');
+      if (!b) return;
+      if (grandpaOffline) {
+        b.classList.add('offline');
+        icon.textContent = '📵';
+        txt.innerHTML = '爷爷端离线<br/>暂存本地缓存';
+      } else {
+        b.classList.remove('offline');
+        icon.textContent = '☁️';
+        txt.innerHTML = 'Wi-Fi / 流量<br/>双向实时同步';
+      }
+    }
+
+    // ======================== 核心业务操作 ========================
+    function setStockLevel(itemId, newLevel) {
+      const item = cloudData.items.find(i => i.id === itemId);
+      if (!item) return;
+      if (item.stock === newLevel) return;
+      item.stock = newLevel;
+      cloudData.fridgeModifiedFromDemo = true;
+      const lvlLabel = LEVELS.find(l => l.key === newLevel).label;
+      saveAndSync(`奶奶将「${item.name}」冰箱库存改为 ${lvlLabel}`, 'grandma');
+      showToast('grandma', `${item.name} → ${lvlLabel} · 已同步给爷爷`);
+    }
+
+    function openQtyModal(phoneId, itemObj) {
+      // itemObj: { itemId, name, defaultUnit } or existing cart entry
+      const existing = cloudData.cart.find(c =>
+        (itemObj.itemId && c.itemId === itemObj.itemId) || c.name === itemObj.name
+      );
+      phones[phoneId].modal = {
+        type: 'qty',
+        itemId: itemObj.itemId || (existing ? existing.itemId : null),
+        cartId: existing ? existing.id : null,
+        wasBought: existing ? !!existing.bought : false,
+        name: itemObj.name,
+        qty: existing ? existing.qty : 1,
+        unit: existing ? existing.unit : (itemObj.defaultUnit || '斤'),
+        note: existing ? (existing.note || '') : '',
+      };
+      renderPhone(phoneId);
+    }
+
+    function adjustModalQty(phoneId, dir) {
+      // dir: -1 or +1; 斤/两步进 0.5，计数单位(个/把/盒/条/袋/瓶/颗/块)步进 1
+      const m = phones[phoneId].modal;
+      if (!m || m.type !== 'qty') return;
+      const step = WEIGHT_UNITS.has(m.unit) ? 0.5 : 1;
+      const minVal = WEIGHT_UNITS.has(m.unit) ? 0.5 : 1;
+      const next = Math.max(minVal, Math.round((Number(m.qty) + dir * step) * 10) / 10);
+      m.qty = next;
+      renderPhone(phoneId);
+    }
+
+    function setModalQty(phoneId, val) {
+      const m = phones[phoneId].modal;
+      if (!m || m.type !== 'qty') return;
+      m.qty = val;
+      renderPhone(phoneId);
+    }
+
+    function setModalUnit(phoneId, u) {
+      const m = phones[phoneId].modal;
+      if (!m || m.type !== 'qty') return;
+      m.unit = u;
+      // 切到计数单位时，若当前是小数（如 0.5 / 1.5），自动规整为合理整数避免「1.5 盒鸡蛋」
+      if (!WEIGHT_UNITS.has(u) && !Number.isInteger(Number(m.qty))) {
+        m.qty = Math.max(1, Math.round(Number(m.qty)));
+      }
+      renderPhone(phoneId);
+    }
+
+    function toggleQuickNote(phoneId, chip) {
+      const m = phones[phoneId].modal;
+      if (!m || m.type !== 'qty') return;
+      const parts = (m.note || '').split(/[，,]/).map(s => s.trim()).filter(Boolean);
+      const idx = parts.indexOf(chip);
+      if (idx >= 0) parts.splice(idx, 1);
+      else parts.push(chip);
+      m.note = parts.join('，');
+      renderPhone(phoneId);
+    }
+
+    function confirmQtyModal(phoneId) {
+      const m = phones[phoneId].modal;
+      if (!m || m.type !== 'qty') return;
+      const qty = Math.max(0.1, Number(m.qty) || 1);
+      const existing = m.cartId ? cloudData.cart.find(c => c.id === m.cartId) : null;
+      if (existing) {
+        existing.qty = qty;
+        existing.unit = m.unit;
+        existing.note = m.note.trim();
+        existing.bought = false;
+        cloudData.cartModifiedFromDemo = true;
+        phones[phoneId].modal = null;
+        saveAndSync(`奶奶修改买菜车「${existing.name}」为 ${formatQty(qty)}${m.unit}`, 'grandma');
+        showToast('grandma', `已更新：${existing.name} ${formatQty(qty)}${m.unit}`);
+      } else {
+        cloudData.cart.unshift({
+          id: 'c_' + Date.now(),
+          itemId: m.itemId,
+          name: m.name,
+          qty,
+          unit: m.unit,
+          note: m.note.trim(),
+          bought: false,
+        });
+        cloudData.cartModifiedFromDemo = true;
+        phones[phoneId].modal = null;
+        saveAndSync(`奶奶把「${m.name} ${formatQty(qty)}${m.unit}」加入买菜车`, 'grandma');
+        showToast('grandma', `已加入买菜车：${m.name} ${formatQty(qty)}${m.unit}`);
+      }
+    }
+
+    function toggleCartBought(phoneId, cartId) {
+      if (phoneId === 'grandpa' && grandpaOffline) {
+        const entry = grandpaCachedData.cart.find(c => c.id === cartId);
+        if (!entry) return;
+        entry.bought = !entry.bought;
+        grandpaCachedData.cartModifiedFromDemo = true;
+        grandpaPendingChecks.push({ cartId, bought: entry.bought, name: entry.name });
+        renderPhone('grandpa');
+        showToast('grandpa', entry.bought ? `已暂存「${entry.name} 已买」（联网自动回传）` : `已取消「${entry.name}」勾选`);
+        return;
+      }
+
+      const entry = cloudData.cart.find(c => c.id === cartId);
+      if (!entry) return;
+      entry.bought = !entry.bought;
+      cloudData.cartModifiedFromDemo = true;
+      const who = phoneId === 'grandpa' ? '爷爷' : '奶奶';
+      const action = entry.bought ? '勾选已买' : '改回未买';
+      saveAndSync(`${who}将「${entry.name}」${action}`, phoneId);
+      showToast(phoneId, entry.bought ? `✓ ${entry.name} 已买好` : `已改回未买：${entry.name}`);
+    }
+
+    function removeFromCart(phoneId, cartId) {
+      const idx = cloudData.cart.findIndex(c => c.id === cartId);
+      if (idx === -1) return;
+      const name = cloudData.cart[idx].name;
+      cloudData.cart.splice(idx, 1);
+      cloudData.cartModifiedFromDemo = true;
+      saveAndSync(`奶奶将「${name}」移出买菜车`, 'grandma');
+      showToast('grandma', `已移出：${name}`);
+    }
+
+    function openClearConfirm(phoneId, mode) {
+      // mode: 'all' | 'bought'
+      const count = mode === 'all'
+        ? cloudData.cart.length
+        : cloudData.cart.filter(c => c.bought).length;
+      if (count === 0) {
+        showToast(phoneId, mode === 'all' ? '买菜车已经是空的啦' : '目前没有已买好的菜');
+        return;
+      }
+      phones[phoneId].modal = { type: 'confirmClear', mode, count };
+      renderPhone(phoneId);
+    }
+
+    function executeClearCart(phoneId) {
+      const m = phones[phoneId].modal;
+      if (!m || m.type !== 'confirmClear') return;
+      if (m.mode === 'all') {
+        cloudData.cart = [];
+        cloudData.cartModifiedFromDemo = true;
+        phones[phoneId].modal = null;
+        saveAndSync('奶奶清空了今日买菜车', 'grandma');
+        showToast('grandma', '已清空全部买菜车，明天重新挑菜');
+      } else {
+        cloudData.cart = cloudData.cart.filter(c => !c.bought);
+        cloudData.cartModifiedFromDemo = true;
+        phones[phoneId].modal = null;
+        saveAndSync('奶奶清理了已买好的菜品', 'grandma');
+        showToast('grandma', '已清除所有已买好的菜');
+      }
+    }
+
+    function openAddCustomModal(phoneId, targetMode) {
+      // targetMode: 'cart' | 'library'
+      phones[phoneId].modal = {
+        type: 'customItem',
+        targetMode,
+        name: '',
+        category: phones[phoneId].pickCat || '蔬菜',
+        defaultUnit: '斤',
+        stock: 'ok',
+        addToFridge: targetMode === 'library', // 购物车新菜默认不暗中塞进冰箱，可手动勾选
+      };
+      renderPhone(phoneId);
+    }
+
+    function simulateVoiceInput(phoneId) {
+      const m = phones[phoneId].modal;
+      if (!m || m.type !== 'customItem') return;
+      const examples = ['油麦菜', '牛腩', '香菇', '莲藕', '老陈醋', '红薯'];
+      const pick = examples.find(n => !cloudData.items.some(i => i.name === n)) || '蒜苔';
+      m.name = pick;
+      renderPhone(phoneId);
+      showToast(phoneId, `🎙 语音识别结果：「${pick}」`);
+    }
+
+    function confirmCustomItem(phoneId) {
+      const m = phones[phoneId].modal;
+      if (!m || m.type !== 'customItem') return;
+      const name = (m.name || '').trim();
+      if (!name) {
+        showToast(phoneId, '请先输入或说出菜名');
+        return;
+      }
+      let existingItem = cloudData.items.find(i => i.name === name);
+      if (!existingItem && (m.targetMode === 'library' || m.addToFridge)) {
+        existingItem = {
+          id: 'i_' + Date.now(),
+          name,
+          category: m.category,
+          defaultUnit: m.defaultUnit,
+          stock: m.stock || 'ok',
+        };
+        cloudData.items.unshift(existingItem);
+        cloudData.fridgeModifiedFromDemo = true;
+      }
+      if (m.targetMode === 'library') {
+        phones[phoneId].modal = null;
+        saveAndSync(`奶奶往冰箱库存新增了「${name}」`, 'grandma');
+        showToast('grandma', `已放进冰箱库存：${name}`);
+      } else {
+        if (m.addToFridge && existingItem) {
+          saveAndSync(`奶奶新增菜品「${name}」并存入冰箱`, 'grandma');
+        }
+        // 紧接着弹出数量选择面板
+        openQtyModal(phoneId, {
+          itemId: existingItem ? existingItem.id : null,
+          name,
+          defaultUnit: m.defaultUnit,
+        });
+      }
+    }
+
+    function openConfirmDeleteFridge(itemId) {
+      const item = cloudData.items.find(i => i.id === itemId);
+      if (!item) return;
+      phones.grandma.modal = { type: 'confirmDeleteFridge', itemId: item.id, name: item.name };
+      renderPhone('grandma');
+    }
+
+    function executeDeleteFridge() {
+      const m = phones.grandma.modal;
+      if (!m || m.type !== 'confirmDeleteFridge') return;
+      const idx = cloudData.items.findIndex(i => i.id === m.itemId);
+      if (idx !== -1) {
+        const name = cloudData.items[idx].name;
+        cloudData.items.splice(idx, 1);
+        cloudData.fridgeModifiedFromDemo = true;
+        phones.grandma.modal = null;
+        saveAndSync(`奶奶从冰箱库存移出了「${name}」`, 'grandma');
+        showToast('grandma', `已从冰箱移出：${name}`);
+      } else {
+        phones.grandma.modal = null;
+        renderPhone('grandma');
+      }
+    }
+
+    // 搜索内置庞大菜名库（匹配包含关键词的全部菜名，前缀匹配排前面）
+    function searchFoodCatalog(query, categoryFilter) {
+      const q = (query || '').trim();
+      const base = categoryFilter && categoryFilter !== '全部'
+        ? FOOD_CATALOG.filter(f => f.category === categoryFilter)
+        : FOOD_CATALOG;
+      if (!q) return base;
+      const starts = [];
+      const contains = [];
+      for (const f of base) {
+        if (f.name.startsWith(q)) starts.push(f);
+        else if (f.name.includes(q)) contains.push(f);
+      }
+      return starts.concat(contains);
+    }
+
+    function addCatalogItemToFridge(name, category, defaultUnit, initialStock) {
+      let existing = cloudData.items.find(i => i.name === name);
+      if (existing) {
+        showToast('grandma', `「${name}」已经在冰箱列表里啦`);
+        return existing;
+      }
+      const newItem = {
+        id: 'i_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        name,
+        category: category || '蔬菜',
+        defaultUnit: defaultUnit || inferUnit(name, category || '蔬菜'),
+        stock: initialStock || 'ok',
+      };
+      cloudData.items.unshift(newItem);
+      cloudData.fridgeModifiedFromDemo = true;
+      saveAndSync(`奶奶把「${name}」放进了冰箱库存`, 'grandma');
+      showToast('grandma', `已加入冰箱库存：${name}`);
+      return newItem;
+    }
+
+    let isComposing = false;
+
+    function updateSearchQuery(phoneId, field, value, inputId) {
+      phones[phoneId][field] = value;
+      renderPhone(phoneId);
+      // 保持搜索框聚焦与光标在末尾，确保连续打字不中断
+      const screen = document.getElementById(phoneId === 'grandma' ? 'screenGrandma' : 'screenGrandpa');
+      if (screen) {
+        const inp = screen.querySelector('#' + inputId);
+        if (inp) {
+          inp.focus();
+          const len = inp.value.length;
+          inp.setSelectionRange(len, len);
+        }
+      }
+    }
+
+    function simulateVoiceSearch(phoneId, field, inputId) {
+      const samples = ['排骨', '茄子', '香菇', '带鱼', '草莓', '生抽', '黄瓜', '牛肉'];
+      const cur = phones[phoneId][field] || '';
+      const next = samples[(samples.indexOf(cur) + 1) % samples.length];
+      updateSearchQuery(phoneId, field, next, inputId);
+      showToast(phoneId, `🎙 语音搜菜：「${next}」`);
+    }
+
+    function manualSync(phoneId) {
+      if (phoneId === 'grandpa' && grandpaOffline) {
+        showToast('grandpa', '当前菜市场无网络，连上网后会自动同步');
+        return;
+      }
+      cloudData.lastSyncTime = nowHHMM() + ' 刚刚';
+      grandpaCachedData = JSON.parse(JSON.stringify(cloudData));
+      pulseSyncBridge('手动拉取最新数据');
+      renderAll();
+      showToast(phoneId, '☁️ 已是两台手机最新数据');
+    }
+
+    function getScrollKey(p) {
+      return `${p.page}|${p.fridgeFilter}|${p.cartTab || ''}|${p.pickCat || ''}|${p.libCat || ''}`;
+    }
+
+    function saveScrollPos(phoneId) {
+      const p = phones[phoneId];
+      const screenEl = document.getElementById(phoneId === 'grandma' ? 'screenGrandma' : 'screenGrandpa');
+      if (!screenEl) return;
+      const scroller = screenEl.querySelector('.list-scroll');
+      if (scroller && p.lastScrollKey) {
+        p.scrollMap[p.lastScrollKey] = scroller.scrollTop;
+      }
+    }
+
+    function closeModal(phoneId) {
+      phones[phoneId].modal = null;
+      renderPhone(phoneId);
+    }
+
+    function navigate(phoneId, page) {
+      const p = phones[phoneId];
+      saveScrollPos(phoneId);
+      p.modal = null;
+      if (p.page === 'fridge' && page !== 'fridge') {
+        p.fridgeManageMode = false;
+      }
+      if (page === 'home') {
+        p.history = ['home'];
+        p.page = 'home';
+      } else if (p.page === page) {
+        // 已在目标页，不重复入栈
+      } else if (p.history.length >= 2 && p.history[p.history.length - 2] === page) {
+        // 避免来回跳转形成死循环，直接退回上一页
+        p.history.pop();
+        p.page = page;
+      } else {
+        p.history.push(page);
+        p.page = page;
+      }
+      renderPhone(phoneId);
+    }
+
+    function goBack(phoneId) {
+      const p = phones[phoneId];
+      saveScrollPos(phoneId);
+      p.modal = null;
+      if (p.page === 'fridge') {
+        p.fridgeManageMode = false;
+      }
+      if (p.history.length > 1) {
+        p.history.pop();
+        p.page = p.history[p.history.length - 1];
+      } else {
+        p.history = ['home'];
+        p.page = 'home';
+      }
+      renderPhone(phoneId);
+    }
+
+    function getBackLabel(phoneId) {
+      const p = phones[phoneId];
+      const prev = p.history.length > 1 ? p.history[p.history.length - 2] : 'home';
+      return '← 返回' + (PAGE_BACK_NAMES[prev] || '上一页');
+    }
+
+    function hasDeepStack(phoneId) {
+      return phones[phoneId].history.length > 2;
+    }
+
+    // ======================== 工具函数 ========================
+    function formatQty(q) {
+      const n = Number(q);
+      return Number.isInteger(n) ? String(n) : String(n);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function stockInfo(key) {
+      const found = LEVELS.find(l => l.key === key) || LEVELS[2];
+      return found;
+    }
+
+    function showToast(phoneId, msg) {
+      const screen = document.getElementById(phoneId === 'grandma' ? 'screenGrandma' : 'screenGrandpa');
+      if (!screen) return;
+      const el = screen.querySelector('.phone-toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(phones[phoneId].toastTimer);
+      phones[phoneId].toastTimer = setTimeout(() => {
+        el.classList.remove('show');
+      }, 2100);
+    }
+
+    // ======================== SVG 图标库 ========================
+    const ICONS = {
+      fridge: `<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#1565C0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="5" y1="10" x2="19" y2="10"/><line x1="9" y1="6" x2="9" y2="7.5"/><line x1="9" y1="13.5" x2="9" y2="16.5"/></svg>`,
+      cart: `<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#2E7D32" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.5L22 7H6"/></svg>`,
+      voice: `<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#D84315" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.5a9 9 0 0 1 0 13"/></svg>`,
+      lib: `<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#5E35B1" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
+      sync: `<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#00796B" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H7a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8a4 4 0 0 1-.5 11z"/><polyline points="9 14 12 11 15 14"/><line x1="12" y1="11" x2="12" y2="17"/></svg>`,
+      settings: `<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#263238" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+    };
+
+    // ======================== 渲染两台手机 ========================
+    function renderAll() {
+      renderPhone('grandma');
+      renderPhone('grandpa');
+      updateSyncBridgeUI();
+    }
+
+    function renderPhone(phoneId) {
+      const p = phones[phoneId];
+      const isGrandma = p.role === 'grandma';
+      const data = getPhoneData(phoneId);
+      const screenEl = document.getElementById(phoneId === 'grandma' ? 'screenGrandma' : 'screenGrandpa');
+      if (!screenEl) return;
+
+      // 在重绘前记录当前列表的滚动位置，避免点击按钮时画面突然跳回顶部
+      const prevScroller = screenEl.querySelector('.list-scroll');
+      if (prevScroller && p.lastScrollKey) {
+        p.scrollMap[p.lastScrollKey] = prevScroller.scrollTop;
+      }
+
+      const isOffline = (phoneId === 'grandpa' && grandpaOffline);
+      screenEl.classList.toggle('is-offline', isOffline);
+
+      const lowCount = data.items.filter(i => i.stock === 'few' || i.stock === 'none').length;
+      const unboughtCount = data.cart.filter(c => !c.bought).length;
+      const boughtCount = data.cart.filter(c => c.bought).length;
+
+      const isSpeakingHere = speakingPhoneId === phoneId;
+      const voiceMeta = VOICES[uiPrefs.voice];
+      const speakLabel = speakingKind === 'low' ? '播报冰箱缺货' : (speakingKind === 'sample' ? '试听主播' : '播报买菜清单');
+
+      let bodyHtml = '';
+      if (p.page === 'home') {
+        bodyHtml = isGrandma
+          ? renderGrandmaHome(data, lowCount, unboughtCount, boughtCount, isSpeakingHere)
+          : renderGrandpaHome(data, lowCount, unboughtCount, boughtCount, isSpeakingHere);
+      } else if (p.page === 'fridge') {
+        bodyHtml = renderFridgePage(phoneId, data, isGrandma);
+      } else if (p.page === 'cart') {
+        bodyHtml = renderCartPage(phoneId, data, isGrandma);
+      } else if (p.page === 'library') {
+        bodyHtml = renderLibraryPage(phoneId, data);
+      } else if (p.page === 'sync') {
+        bodyHtml = renderSyncPage(phoneId, data);
+      } else if (p.page === 'settings') {
+        bodyHtml = renderSettingsPage(phoneId, data, isGrandma);
+      }
+
+      const modalHtml = renderModal(phoneId, p.modal, data);
+
+      screenEl.innerHTML = `
+        <div class="status-bar">
+          <span>${nowHHMM()}</span>
+          <div class="status-right">
+            <span class="offline-pill">离线缓存</span>
+            <span>${isOffline ? '无信号' : (isGrandma ? 'Wi-Fi' : '5G')}</span>
+            <span>🔋 88%</span>
+          </div>
+        </div>
+
+        <div class="offline-banner">
+          📵 菜市场断网离线中${grandpaPendingChecks.length > 0 ? `（待回传 ${grandpaPendingChecks.length} 条勾选）` : ''}：仍可看清单并勾选，联网自动同步给奶奶
+        </div>
+
+        <div class="tts-banner ${isSpeakingHere ? 'active' : ''}">
+          <div class="tts-banner-info">🔊 ${speakLabel} · ${voiceMeta.name}（${voiceMeta.isFemale ? '女' : '男'}）</div>
+          <div class="tts-banner-btns">
+            <button class="tts-mini-btn" onclick="cycleVoice('${phoneId}')">换男女声</button>
+            <button class="tts-mini-btn stop" onclick="stopSpeech()">停止</button>
+          </div>
+        </div>
+
+        ${bodyHtml}
+        ${modalHtml}
+        <div class="phone-toast"></div>
+      `;
+
+      // 恢复目标页面/分类对应的滚动位置
+      const newKey = getScrollKey(p);
+      p.lastScrollKey = newKey;
+      const newScroller = screenEl.querySelector('.list-scroll');
+      if (newScroller && typeof p.scrollMap[newKey] === 'number') {
+        newScroller.scrollTop = p.scrollMap[newKey];
+      }
+    }
+
+    function renderGrandmaHome(data, lowCount, unboughtCount, boughtCount, isSpeaking) {
+      return `
+        <div class="app-topbar">
+          <div class="topbar-left">
+            <div class="app-title-row">
+              <span class="app-title">家里菜篮</span>
+              <span class="role-pill grandma">奶奶端</span>
+            </div>
+            <div class="sync-sub">☁️ 家庭口令 ${data.familyCode} · ${data.lastSyncTime}已同步</div>
+          </div>
+          <div class="topbar-actions">
+            <button class="top-btn" onclick="manualSync('grandma')">☁️ 同步</button>
+          </div>
+        </div>
+
+        <div class="screen-body">
+          <div class="metro-grid-6">
+            <button class="metro-tile" onclick="navigate('grandma', 'fridge')">
+              <div class="tile-accent" style="background:var(--accent-fridge);"></div>
+              <div>
+                <div class="tile-icon">${ICONS.fridge}</div>
+                <div class="tile-title">冰箱库存</div>
+              </div>
+              <div class="tile-meta ${lowCount > 0 ? 'alert' : 'good'}">
+                共 ${data.items.length} 种 · ${lowCount > 0 ? lowCount + ' 样快没了' : '都很充足'}
+              </div>
+            </button>
+
+            <button class="metro-tile" onclick="navigate('grandma', 'cart')">
+              <div class="tile-accent" style="background:var(--accent-cart);"></div>
+              <div>
+                <div class="tile-icon">${ICONS.cart}</div>
+                <div class="tile-title">买菜购物车</div>
+              </div>
+              <div class="tile-meta ${unboughtCount > 0 ? 'good' : ''}">
+                ${data.cart.length === 0 ? '购物车是空的' : `待买 ${unboughtCount} 样 · 已买 ${boughtCount} 样`}
+              </div>
+            </button>
+
+            <button class="metro-tile" onclick="speakCart('grandma')">
+              <div class="tile-accent" style="background:var(--accent-voice);"></div>
+              <div>
+                <div class="tile-icon">${ICONS.voice}</div>
+                <div class="tile-title">${isSpeaking ? '停止播报' : '语音念清单'}</div>
+              </div>
+              <div class="tile-meta">${VOICES[uiPrefs.voice].name}真人播报</div>
+            </button>
+
+            <button class="metro-tile" onclick="navigate('grandma', 'library')">
+              <div class="tile-accent" style="background:var(--accent-lib);"></div>
+              <div>
+                <div class="tile-icon">${ICONS.lib}</div>
+                <div class="tile-title">菜名搜索库</div>
+              </div>
+              <div class="tile-meta">内置 ${FOOD_CATALOG.length} 种菜名</div>
+            </button>
+
+            <button class="metro-tile" onclick="navigate('grandma', 'sync')">
+              <div class="tile-accent" style="background:var(--accent-sync);"></div>
+              <div>
+                <div class="tile-icon">${ICONS.sync}</div>
+                <div class="tile-title">家庭同步</div>
+              </div>
+              <div class="tile-meta good">${grandpaOffline ? '爷爷离线中' : '爷爷手机已连上'}</div>
+            </button>
+
+            <button class="metro-tile" onclick="navigate('grandma', 'settings')">
+              <div class="tile-accent" style="background:var(--accent-settings);"></div>
+              <div>
+                <div class="tile-icon">${ICONS.settings}</div>
+                <div class="tile-title">字体与设置</div>
+              </div>
+              <div class="tile-meta">字号 · 男女声 · 角色</div>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGrandpaHome(data, lowCount, unboughtCount, boughtCount, isSpeaking) {
+      return `
+        <div class="app-topbar">
+          <div class="topbar-left">
+            <div class="app-title-row">
+              <span class="app-title">家里菜篮</span>
+              <span class="role-pill grandpa">爷爷端 · 买菜</span>
+            </div>
+            <div class="sync-sub">☁️ 已同步奶奶数据 · ${data.lastSyncTime}</div>
+          </div>
+          <div class="topbar-actions">
+            <button class="top-btn" onclick="manualSync('grandpa')">同步</button>
+          </div>
+        </div>
+
+        <div class="screen-body">
+          <div class="metro-grid-4">
+            <button class="metro-tile" onclick="navigate('grandpa', 'cart')">
+              <div class="tile-accent" style="background:var(--accent-cart);"></div>
+              <div>
+                <div class="tile-icon">${ICONS.cart}</div>
+                <div class="tile-title">今天要买</div>
+              </div>
+              <div class="tile-meta ${unboughtCount > 0 ? 'good' : ''}">
+                ${data.cart.length === 0 ? '奶奶暂未加菜' : `还有 ${unboughtCount} 样未买（已买 ${boughtCount}）`}
+              </div>
+            </button>
+
+            <button class="metro-tile" onclick="speakCart('grandpa')">
+              <div class="tile-accent" style="background:var(--accent-voice);"></div>
+              <div>
+                <div class="tile-icon">${ICONS.voice}</div>
+                <div class="tile-title">${isSpeaking ? '停止念清单' : '听买菜清单'}</div>
+              </div>
+              <div class="tile-meta">点一下直接大声念</div>
+            </button>
+
+            <button class="metro-tile" onclick="navigate('grandpa', 'fridge')">
+              <div class="tile-accent" style="background:var(--accent-fridge);"></div>
+              <div>
+                <div class="tile-icon">${ICONS.fridge}</div>
+                <div class="tile-title">看冰箱库存</div>
+              </div>
+              <div class="tile-meta ${lowCount > 0 ? 'alert' : 'good'}">
+                ${lowCount} 样很少/没有 · 只看
+              </div>
+            </button>
+
+            <button class="metro-tile" onclick="navigate('grandpa', 'settings')">
+              <div class="tile-accent" style="background:var(--accent-settings);"></div>
+              <div>
+                <div class="tile-icon">${ICONS.settings}</div>
+                <div class="tile-title">同步与设置</div>
+              </div>
+              <div class="tile-meta">口令 ${data.familyCode} · 字号声音</div>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderFridgePage(phoneId, data, isGrandma) {
+      const p = phones[phoneId];
+      const filter = p.fridgeFilter;
+      const q = (p.fridgeQuery || '').trim();
+      const manageMode = isGrandma && !!p.fridgeManageMode;
+      const filters = ['全部', '快没了', ...CATEGORIES];
+
+      const filtered = data.items.filter(item => {
+        if (q) return item.name.includes(q);
+        if (filter === '全部') return true;
+        if (filter === '快没了') return item.stock === 'few' || item.stock === 'none';
+        return item.category === filter;
+      });
+
+      // 当奶奶搜索时，同时检索 570 种内置菜名库里还没放进冰箱的匹配菜名
+      const extraCatalogMatches = (isGrandma && q)
+        ? searchFoodCatalog(q).filter(c => !data.items.some(i => i.name === c.name)).slice(0, 20)
+        : [];
+
+      const unboughtCount = data.cart.filter(c => !c.bought).length;
+
+      const cardsHtml = (filtered.length === 0 && extraCatalogMatches.length === 0)
+        ? `<div class="empty-box">
+            <h3>${q ? `没搜到「${escapeHtml(q)}」` : '这一类暂时没有食材'}</h3>
+            <p>${q ? '可以直接把这个菜名新增到冰箱或购物车里。' : '可以切换其他分类看看，或顶部搜索内置 570 种菜名库。'}</p>
+            ${isGrandma && q ? `<button class="giant-btn green" onclick='addCatalogItemToFridge(${JSON.stringify(q)}, "蔬菜", "斤", "ok")'>＋ 把「${escapeHtml(q)}」加入冰箱</button>` : ''}
+           </div>`
+        : filtered.map(item => {
+            const st = stockInfo(item.stock);
+            const inCart = data.cart.find(c => c.itemId === item.id || c.name === item.name);
+            let rightAction = '';
+            if (isGrandma) {
+              if (manageMode) {
+                rightAction = `<button class="mini-action danger" style="padding:8px 12px;" onclick="openConfirmDeleteFridge('${item.id}')">移出冰箱</button>`;
+              } else {
+                rightAction = `<button class="add-cart-btn ${inCart ? 'in-cart' : ''}" onclick='openQtyModal("grandma", ${JSON.stringify({ itemId: item.id, name: item.name, defaultUnit: item.defaultUnit })})'>
+                    ${inCart ? `✓ 已加 ${formatQty(inCart.qty)}${inCart.unit}` : '🛒 加入购物车'}
+                   </button>`;
+              }
+            } else {
+              rightAction = `<span class="stock-badge stock-${item.stock}">${st.label}</span>`;
+            }
+
+            const levelsHtml = (isGrandma && !manageMode)
+              ? `<div class="level-row">
+                  ${LEVELS.map(lv => `
+                    <button class="level-btn ${item.stock === lv.key ? 'active lvl-' + lv.key : ''}"
+                            onclick="setStockLevel('${item.id}', '${lv.key}')">${lv.label}</button>
+                  `).join('')}
+                 </div>`
+              : '';
+
+            return `
+              <div class="fridge-card ${(!isGrandma || manageMode) ? 'fridge-card-readonly' : ''}">
+                <div class="fridge-card-top">
+                  <div class="item-name-block">
+                    <span class="item-name">${escapeHtml(item.name)}</span>
+                    ${isGrandma ? `<span class="stock-badge stock-${item.stock}">${st.label}</span>` : `<span class="cat-tag">${escapeHtml(item.category)}</span>`}
+                  </div>
+                  ${rightAction}
+                </div>
+                ${levelsHtml}
+              </div>
+            `;
+          }).join('');
+
+      const extraHtml = extraCatalogMatches.length > 0
+        ? `<div class="section-divider">内置菜名库还找到 ${extraCatalogMatches.length} 种（点一下放冰箱或加购物车）：</div>
+           ${extraCatalogMatches.map(c => `
+             <div class="catalog-result-card">
+               <div class="catalog-name">${escapeHtml(c.name)}</div>
+               <div class="catalog-actions">
+                 <button class="mini-action" onclick='addCatalogItemToFridge(${JSON.stringify(c.name)}, ${JSON.stringify(c.category)}, ${JSON.stringify(c.defaultUnit)}, "ok")'>＋ 放冰箱</button>
+                 <button class="add-cart-btn" style="padding:6px 10px; min-height:36px;" onclick='openQtyModal("grandma", ${JSON.stringify({ itemId: null, name: c.name, defaultUnit: c.defaultUnit })})'>🛒 加购物车</button>
+               </div>
+             </div>
+           `).join('')}`
+        : '';
+
+      const searchInputId = `fridgeSearch_${phoneId}`;
+
+      return `
+        <div class="sub-header">
+          <div class="sub-title-wrap">
+            <div class="sub-bar" style="background:var(--accent-fridge);"></div>
+            <div class="sub-title">${isGrandma ? '冰箱库存管理' : '看冰箱库存'}</div>
+          </div>
+          <div class="sub-header-btns">
+            ${isGrandma ? `<button class="mini-action ${manageMode ? 'primary' : ''}" onclick="phones.grandma.fridgeManageMode = !phones.grandma.fridgeManageMode; renderPhone('grandma')">${manageMode ? '✓ 完成' : '管理移除'}</button>` : ''}
+            <button class="mini-action" onclick="speakLowStock('${phoneId}')">🔊 念缺货</button>
+            ${hasDeepStack(phoneId) ? `<button class="mini-action" onclick="navigate('${phoneId}', 'home')">首页</button>` : ''}
+          </div>
+        </div>
+
+        ${isGrandma ? '' : `<div class="readonly-notice">👀 只看模式：以下为奶奶手机实时同步的冰箱存量，防误改</div>`}
+        ${manageMode ? `<div class="manage-notice">🗑 管理模式：点右侧「移出冰箱」可移除不再记录的菜，点右上角「完成」返回正常操作</div>` : ''}
+
+        <div class="search-bar-wrap">
+          <input id="${searchInputId}" class="search-input" type="text"
+                 placeholder="🔍 搜菜名（可搜冰箱 &amp; 内置 ${FOOD_CATALOG.length} 种菜）"
+                 value="${escapeHtml(p.fridgeQuery || '')}"
+                 oncompositionstart="isComposing=true"
+                 oncompositionend="isComposing=false; updateSearchQuery('${phoneId}', 'fridgeQuery', this.value, '${searchInputId}')"
+                 oninput="if(!isComposing) updateSearchQuery('${phoneId}', 'fridgeQuery', this.value, '${searchInputId}')" />
+          ${q
+            ? `<button class="search-clear-btn" onclick="updateSearchQuery('${phoneId}', 'fridgeQuery', '', '${searchInputId}')">✕ 清空</button>`
+            : `<button class="search-voice-btn" onclick="simulateVoiceSearch('${phoneId}', 'fridgeQuery', '${searchInputId}')">🎙 语音</button>`}
+        </div>
+
+        ${q ? '' : `
+          <div class="filter-strip">
+            ${filters.map(f => {
+              const cls = f === '快没了' ? 'alert-tab' : '';
+              const lowN = f === '快没了' ? `(${data.items.filter(i => i.stock === 'few' || i.stock === 'none').length})` : '';
+              return `<button class="filter-pill ${cls} ${filter === f ? 'active' : ''}"
+                              onclick="phones['${phoneId}'].fridgeFilter='${f}'; renderPhone('${phoneId}')">${f}${lowN}</button>`;
+            }).join('')}
+          </div>
+        `}
+
+        <div class="list-scroll">
+          ${cardsHtml}
+          ${extraHtml}
+        </div>
+
+        <div class="bottom-bar">
+          <button class="giant-btn dark" onclick="goBack('${phoneId}')">${getBackLabel(phoneId)}</button>
+          ${isGrandma
+            ? `<button class="giant-btn green" onclick="navigate('grandma', 'cart')">🛒 查看购物车 (${unboughtCount})</button>`
+            : `<button class="giant-btn green" onclick="navigate('grandpa', 'cart')">🛒 看今天要买 (${unboughtCount})</button>`
+          }
+        </div>
+      `;
+    }
+
+    function renderCartPage(phoneId, data, isGrandma) {
+      const p = phones[phoneId];
+      const unbought = data.cart.filter(c => !c.bought);
+      const bought = data.cart.filter(c => c.bought);
+
+      let contentHtml = '';
+      if (!isGrandma || p.cartTab === 'list') {
+        const renderItemCard = (c) => {
+          const fridgeMatch = data.items.find(i => i.id === c.itemId || i.name === c.name);
+          const fridgeTag = fridgeMatch
+            ? `<span class="stock-badge stock-${fridgeMatch.stock}" style="font-size:12px; padding:2px 7px;">冰箱：${stockInfo(fridgeMatch.stock).label}</span>`
+            : '';
+          const noteTag = c.note ? `<span class="cart-note">备注：${escapeHtml(c.note)}</span>` : '';
+
+          if (isGrandma) {
+            return `
+              <div class="cart-card ${c.bought ? 'bought' : ''}">
+                <div class="cart-card-main">
+                  <div class="cart-name">${escapeHtml(c.name)}</div>
+                  <div class="cart-qty-box">${formatQty(c.qty)} ${escapeHtml(c.unit)}</div>
+                </div>
+                <div class="cart-sub-row">
+                  ${fridgeTag}
+                  ${noteTag}
+                  ${c.bought ? '<span style="color:#1B5E20;">✓ 已买好</span>' : ''}
+                </div>
+                <div class="cart-actions">
+                  <button class="cart-act-btn" onclick='openQtyModal("grandma", ${JSON.stringify({ itemId: c.itemId, name: c.name, defaultUnit: c.unit })})'>改数量</button>
+                  <button class="cart-act-btn buy-toggle ${c.bought ? 'is-bought' : ''}" onclick="toggleCartBought('grandma', '${c.id}')">${c.bought ? '改回未买' : '✓ 标记已买'}</button>
+                  <button class="cart-act-btn remove" onclick="removeFromCart('grandma', '${c.id}')">移出</button>
+                </div>
+              </div>
+            `;
+          } else {
+            return `
+              <div class="cart-card ${c.bought ? 'bought' : ''}">
+                <div class="cart-card-main">
+                  <div class="cart-name">${escapeHtml(c.name)}</div>
+                  <div class="cart-qty-box">${formatQty(c.qty)} ${escapeHtml(c.unit)}</div>
+                </div>
+                <div class="cart-sub-row">
+                  ${fridgeTag}
+                  ${noteTag}
+                </div>
+                <div class="cart-actions">
+                  <button class="cart-act-btn buy-toggle ${c.bought ? 'is-bought' : ''}" onclick="toggleCartBought('grandpa', '${c.id}')">
+                    ${c.bought ? '☑ 已买好（点此撤销）' : '☐ 点一下标记「已买好」'}
+                  </button>
+                </div>
+              </div>
+            `;
+          }
+        };
+
+        if (data.cart.length === 0) {
+          contentHtml = `
+            <div class="list-scroll">
+              <div class="empty-box">
+                <h3>🛒 今天购物车是空的</h3>
+                <p>${isGrandma
+                  ? '可以在「冰箱库存」里直接点每道菜旁的「🛒 加入购物车」，或者切到上方「🔍 搜菜加入」挑选！'
+                  : '奶奶还没有往今天的购物车里放菜，等奶奶加上后这里会自动同步出现。'}</p>
+                ${isGrandma ? `
+                  <div style="display:flex; gap:8px;">
+                    <button class="giant-btn blue" onclick="navigate('grandma', 'fridge')">回冰箱库存</button>
+                    <button class="giant-btn green" onclick="phones.grandma.cartTab='pick'; renderPhone('grandma')">🔍 搜菜加入</button>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        } else {
+          contentHtml = `
+            <div class="cart-summary-bar">
+              <div class="cart-summary-text">待买 <b>${unbought.length}</b> 样 · 已买 <b>${bought.length}</b> 样</div>
+              ${isGrandma ? `
+                <div class="sub-header-btns">
+                  <button class="mini-action" onclick="openClearConfirm('grandma', 'bought')">清已买</button>
+                  <button class="mini-action danger" onclick="openClearConfirm('grandma', 'all')">清空全部</button>
+                </div>
+              ` : `<button class="mini-action primary" onclick="manualSync('grandpa')">刷新清单</button>`}
+            </div>
+            <div class="list-scroll">
+              ${unbought.length > 0 ? `<div class="section-divider">待买菜品（${unbought.length} 样）</div>` : ''}
+              ${unbought.map(renderItemCard).join('')}
+              ${bought.length > 0 ? `<div class="section-divider">已买好（${bought.length} 样）</div>` : ''}
+              ${bought.map(renderItemCard).join('')}
+            </div>
+          `;
+        }
+      } else {
+        // 奶奶端 Tab 2：搜索 320+ 内置庞大菜名库 + 分类点菜加入
+        const q = (p.pickQuery || '').trim();
+        const matches = q
+          ? searchFoodCatalog(q)
+          : searchFoodCatalog('', p.pickCat);
+        const displayList = matches.slice(0, 60);
+        const searchId = 'cartPickSearch';
+
+        contentHtml = `
+          <div class="search-bar-wrap">
+            <input id="${searchId}" class="search-input" type="text"
+                   placeholder="🔍 搜菜名（内置 ${FOOD_CATALOG.length} 种，如：茄、鱼、排骨）"
+                   value="${escapeHtml(p.pickQuery || '')}"
+                   oncompositionstart="isComposing=true"
+                   oncompositionend="isComposing=false; updateSearchQuery('grandma', 'pickQuery', this.value, '${searchId}')"
+                   oninput="if(!isComposing) updateSearchQuery('grandma', 'pickQuery', this.value, '${searchId}')" />
+            ${q
+              ? `<button class="search-clear-btn" onclick="updateSearchQuery('grandma', 'pickQuery', '', '${searchId}')">✕ 清空</button>`
+              : `<button class="search-voice-btn" onclick="simulateVoiceSearch('grandma', 'pickQuery', '${searchId}')">🎙 语音</button>`}
+          </div>
+
+          ${q ? '' : `
+            <div class="filter-strip">
+              ${CATEGORIES.map(c => `
+                <button class="filter-pill green-tab ${p.pickCat === c ? 'active' : ''}"
+                        onclick="phones.grandma.pickCat='${c}'; renderPhone('grandma')">${c}</button>
+              `).join('')}
+            </div>
+          `}
+
+          <div class="list-scroll">
+            <div class="catalog-hint">
+              ${q
+                ? `在 ${FOOD_CATALOG.length} 种内置菜名中搜到 <b>${matches.length}</b> 个结果（点菜名直接选数量加入买菜车）`
+                : `当前分类共 <b>${matches.length}</b> 种菜名 · 顶部输入关键字可搜全部 ${FOOD_CATALOG.length} 种`}
+            </div>
+
+            ${displayList.length === 0 ? `
+              <div class="empty-box">
+                <h3>内置菜名库暂未收录「${escapeHtml(q)}」</h3>
+                <p>点下面大按钮，直接把「${escapeHtml(q)}」加入买菜车并填数量！</p>
+                <button class="giant-btn green" onclick='openQtyModal("grandma", ${JSON.stringify({ itemId: null, name: q, defaultUnit: "斤" })})'>
+                  ＋ 直接把「${escapeHtml(q)}」加入买菜车
+                </button>
+              </div>
+            ` : `
+              <div class="pick-grid">
+                ${displayList.map(item => {
+                  const inC = data.cart.find(c => c.name === item.name);
+                  const inFridge = data.items.find(i => i.name === item.name);
+                  return `
+                    <button class="pick-tile ${inC ? 'in-cart' : ''}"
+                            onclick='openQtyModal("grandma", ${JSON.stringify({ itemId: inFridge ? inFridge.id : null, name: item.name, defaultUnit: item.defaultUnit })})'>
+                      <div class="pick-tile-name">${escapeHtml(item.name)}</div>
+                      <div class="pick-tile-sub">
+                        ${inC
+                          ? `<span style="color:#1B5E20;">✓ 买菜车 ${formatQty(inC.qty)}${inC.unit}</span>`
+                          : (inFridge ? `冰箱：${stockInfo(inFridge.stock).label} · 点此加入` : '点此填量加入')}
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+              ${matches.length > 60 ? `<div class="catalog-hint" style="text-align:center; padding-top:8px;">还有 ${matches.length - 60} 种，输入更多字可缩小范围</div>` : ''}
+            `}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="sub-header">
+          <div class="sub-title-wrap">
+            <div class="sub-bar" style="background:var(--accent-cart);"></div>
+            <div class="sub-title">${isGrandma ? '买菜购物车' : '今天要买（同步奶奶）'}</div>
+          </div>
+          <div class="sub-header-btns">
+            ${isGrandma ? `<button class="mini-action primary" onclick="openAddCustomModal('grandma', 'cart')">＋ 写新菜</button>` : ''}
+            ${hasDeepStack(phoneId) ? `<button class="mini-action" onclick="navigate('${phoneId}', 'home')">首页</button>` : ''}
+          </div>
+        </div>
+
+        ${isGrandma ? `
+          <div class="big-tabs">
+            <button class="big-tab ${p.cartTab === 'list' ? 'active' : ''}"
+                    onclick="phones.grandma.cartTab='list'; renderPhone('grandma')">购物车 (${data.cart.length})</button>
+            <button class="big-tab ${p.cartTab === 'pick' ? 'active' : ''}"
+                    onclick="phones.grandma.cartTab='pick'; renderPhone('grandma')">🔍 搜菜加入 (${FOOD_CATALOG.length})</button>
+          </div>
+        ` : ''}
+
+        ${contentHtml}
+
+        <div class="bottom-bar">
+          <button class="giant-btn dark" onclick="goBack('${phoneId}')">${getBackLabel(phoneId)}</button>
+          <button class="giant-btn orange" onclick="speakCart('${phoneId}')">🔊 念买菜清单</button>
+        </div>
+      `;
+    }
+
+    function renderLibraryPage(phoneId, data) {
+      const p = phones[phoneId];
+      const q = (p.libQuery || '').trim();
+      const matches = q
+        ? searchFoodCatalog(q)
+        : searchFoodCatalog('', p.libCat);
+      const displayList = matches.slice(0, 80);
+      const searchId = 'libSearchInput';
+
+      return `
+        <div class="sub-header">
+          <div class="sub-title-wrap">
+            <div class="sub-bar" style="background:var(--accent-lib);"></div>
+            <div class="sub-title">菜名搜索库 (${FOOD_CATALOG.length})</div>
+          </div>
+          <button class="mini-action primary" onclick="openAddCustomModal('grandma', 'library')">＋ 自建菜名</button>
+        </div>
+
+        <div class="search-bar-wrap">
+          <input id="${searchId}" class="search-input" type="text"
+                 placeholder="🔍 搜任何菜名（如：萝卜、虾、酱油、苹果）"
+                 value="${escapeHtml(p.libQuery || '')}"
+                 oncompositionstart="isComposing=true"
+                 oncompositionend="isComposing=false; updateSearchQuery('grandma', 'libQuery', this.value, '${searchId}')"
+                 oninput="if(!isComposing) updateSearchQuery('grandma', 'libQuery', this.value, '${searchId}')" />
+          ${q
+            ? `<button class="search-clear-btn" onclick="updateSearchQuery('grandma', 'libQuery', '', '${searchId}')">✕ 清空</button>`
+            : `<button class="search-voice-btn" onclick="simulateVoiceSearch('grandma', 'libQuery', '${searchId}')">🎙 语音</button>`}
+        </div>
+
+        ${q ? '' : `
+          <div class="filter-strip">
+            ${CATEGORIES.map(c => `
+              <button class="filter-pill ${p.libCat === c ? 'active' : ''}"
+                      onclick="phones.grandma.libCat='${c}'; renderPhone('grandma')">${c}</button>
+            `).join('')}
+          </div>
+        `}
+
+        <div class="list-scroll">
+          <div class="catalog-hint">
+            ${q
+              ? `搜到 <b>${matches.length}</b> 个菜名 · 可直接放进冰箱或加入买菜车`
+              : `本类收录 <b>${matches.length}</b> 个菜名（总计内置 ${FOOD_CATALOG.length} 种常见菜名）`}
+          </div>
+
+          ${displayList.length === 0 ? `
+            <div class="empty-box">
+              <h3>内置库暂未收录「${escapeHtml(q)}」</h3>
+              <p>可以直接把「${escapeHtml(q)}」加到冰箱库存或买菜车里。</p>
+              <div style="display:flex; gap:8px;">
+                <button class="giant-btn blue" onclick='addCatalogItemToFridge(${JSON.stringify(q)}, "蔬菜", "斤", "ok")'>＋ 放进冰箱</button>
+                <button class="giant-btn green" onclick='openQtyModal("grandma", ${JSON.stringify({ itemId: null, name: q, defaultUnit: "斤" })})'>＋ 加买菜车</button>
+              </div>
+            </div>
+          ` : displayList.map(item => {
+            const inFridge = data.items.find(i => i.name === item.name);
+            const inCart = data.cart.find(c => c.name === item.name);
+            return `
+              <div class="catalog-result-card">
+                <div class="catalog-name">${escapeHtml(item.name)}</div>
+                <div class="catalog-actions">
+                  ${inFridge
+                    ? `<span class="stock-badge stock-${inFridge.stock}" style="font-size:12.5px; padding:4px 8px;">冰箱:${stockInfo(inFridge.stock).label}</span>`
+                    : `<button class="mini-action" onclick='addCatalogItemToFridge(${JSON.stringify(item.name)}, ${JSON.stringify(item.category)}, ${JSON.stringify(item.defaultUnit)}, "ok")'>＋ 放冰箱</button>`}
+                  <button class="add-cart-btn ${inCart ? 'in-cart' : ''}"
+                          onclick='openQtyModal("grandma", ${JSON.stringify({ itemId: inFridge ? inFridge.id : null, name: item.name, defaultUnit: item.defaultUnit })})'>
+                    ${inCart ? `✓ ${formatQty(inCart.qty)}${inCart.unit}` : '＋ 买菜车'}
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="bottom-bar">
+          <button class="giant-btn dark" onclick="goBack('grandma')">${getBackLabel('grandma')}</button>
+          <button class="giant-btn green" onclick="navigate('grandma', 'cart')">🛒 看购物车</button>
+        </div>
+      `;
+    }
+
+    function renderSyncPage(phoneId, data) {
+      return `
+        <div class="sub-header">
+          <div class="sub-title-wrap">
+            <div class="sub-bar" style="background:var(--accent-sync);"></div>
+            <div class="sub-title">家庭数据共享</div>
+          </div>
+          <button class="mini-action primary" onclick="manualSync('${phoneId}')">立即同步</button>
+        </div>
+
+        <div class="list-scroll">
+          <div class="card-section">
+            <div class="card-section-title">1. 本家配对口令（免账号免登录）</div>
+            <div class="code-display">
+              <div class="code-digits">${escapeHtml(data.familyCode)}</div>
+              <div style="font-size:13px; font-weight:700; color:#00695C; margin-top:4px;">
+                爷爷和奶奶两台手机填同一个口令，出门用流量也能实时同步
+              </div>
+            </div>
+            <div style="font-size:14px; font-weight:800; color:#1B5E20;">
+              当前状态：${grandpaOffline ? '⚠️ 爷爷手机暂时离线（有缓存可看）' : '● 奶奶手机 ↔ 爷爷手机 已双向连通'}
+            </div>
+          </div>
+
+          <div class="card-section">
+            <div class="card-section-title">2. 最近家庭同步记录</div>
+            ${data.syncLogs.slice(0, 8).map(log => `
+              <div class="sync-log-item">
+                <span>${escapeHtml(log.text)}</span>
+                <span class="sync-log-time">${escapeHtml(log.time)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="bottom-bar">
+          <button class="giant-btn dark" onclick="goBack('${phoneId}')">${getBackLabel(phoneId)}</button>
+          <button class="giant-btn blue" onclick="manualSync('${phoneId}')">☁️ 立刻同步</button>
+        </div>
+      `;
+    }
+
+    function renderSettingsPage(phoneId, data, isGrandma) {
+      return `
+        <div class="sub-header">
+          <div class="sub-title-wrap">
+            <div class="sub-bar" style="background:var(--accent-settings);"></div>
+            <div class="sub-title">${isGrandma ? '字体与设置' : '同步与设置'}</div>
+          </div>
+          ${!isGrandma ? `<button class="mini-action primary" onclick="manualSync('grandpa')">立即同步</button>` : ''}
+        </div>
+
+        <div class="list-scroll">
+          <div class="card-section">
+            <div class="card-section-title">1. 文字大小（实时生效）</div>
+            <div class="seg-row">
+              <button class="seg-btn ${uiPrefs.fontTier === 0 ? 'active' : ''}" onclick="setFontTier(0)">中号</button>
+              <button class="seg-btn ${uiPrefs.fontTier === 1 ? 'active' : ''}" onclick="setFontTier(1)">大号</button>
+              <button class="seg-btn ${uiPrefs.fontTier === 2 ? 'active' : ''}" onclick="setFontTier(2)">超大</button>
+            </div>
+          </div>
+
+          <div class="card-section">
+            <div class="card-section-title">2. 播音员音色（点一下立即试听真人声）</div>
+            <div class="voice-grid">
+              ${VOICE_ORDER.map(vKey => {
+                const v = VOICES[vKey];
+                return `
+                  <button class="voice-btn ${uiPrefs.voice === vKey ? 'active' : ''}" onclick="auditionVoice('${vKey}', '${phoneId}')">
+                    <div class="voice-btn-top">
+                      <span class="voice-name">${v.name}</span>
+                      <span class="voice-tag ${v.isFemale ? 'female' : 'male'}">${v.gender}</span>
+                    </div>
+                    <div class="voice-desc">${v.desc}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="card-section">
+            <div class="card-section-title">3. 语音播报语速</div>
+            <div class="seg-row">
+              ${SPEECH_RATES.map((sr, i) => `
+                <button class="seg-btn ${uiPrefs.speechRate === i ? 'active' : ''}" onclick="setSpeechRate(${i}, '${phoneId}')">${sr.label}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="card-section">
+            <div class="card-section-title">4. 家庭同步与手机身份</div>
+            <div style="font-size:14.5px; font-weight:700; color:var(--text-secondary); line-height:1.6;">
+              当前身份：<b style="color:var(--text-primary);">${isGrandma ? '奶奶端（管家模式 · 可编辑冰箱与购物车）' : '爷爷端（查看/买菜模式 · 可勾选已买）'}</b><br/>
+              家庭配对口令：<b style="color:#00695C;">${data.familyCode}</b>（两台手机一致即自动共享）
+            </div>
+          </div>
+
+          ${!isGrandma ? `
+            <div class="card-section">
+              <div class="card-section-title">5. 最近家庭同步记录</div>
+              ${data.syncLogs.slice(0, 5).map(log => `
+                <div class="sync-log-item">
+                  <span>${escapeHtml(log.text)}</span>
+                  <span class="sync-log-time">${escapeHtml(log.time)}</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="bottom-bar">
+          <button class="giant-btn dark" onclick="goBack('${phoneId}')">${getBackLabel(phoneId)}</button>
+        </div>
+      `;
+    }
+
+    function renderModal(phoneId, modal, data) {
+      if (!modal) return `<div class="phone-modal-mask"></div>`;
+
+      if (modal.type === 'qty') {
+        const fridgeItem = data.items.find(i => i.id === modal.itemId || i.name === modal.name);
+        const isWeight = WEIGHT_UNITS.has(modal.unit);
+        const quickNums = isWeight ? [0.5, 1, 1.5, 2, 3] : [1, 2, 3, 4, 5];
+        const noteParts = (modal.note || '').split(/[，,]/).map(s => s.trim()).filter(Boolean);
+
+        return `
+          <div class="phone-modal-mask open" onclick="if(event.target===this) closeModal('${phoneId}')">
+            <div class="phone-modal">
+              <div class="modal-title">${escapeHtml(modal.name)} · ${modal.cartId ? '修改购买数量' : '要买多少？'}</div>
+              <div class="modal-sub">
+                ${fridgeItem ? `当前冰箱库存：<b>${stockInfo(fridgeItem.stock).label}</b> · ` : ''}${modal.cartId ? '已在购物车中，可直接改量或移出' : '点大按钮选数量和单位，不用打字'}
+              </div>
+
+              <div class="qty-stepper">
+                <button class="step-btn" onclick="adjustModalQty('${phoneId}', -1)">－</button>
+                <div class="qty-readout">${formatQty(modal.qty)} ${escapeHtml(modal.unit)}</div>
+                <button class="step-btn" onclick="adjustModalQty('${phoneId}', 1)">＋</button>
+              </div>
+
+              <div class="quick-num-row">
+                ${quickNums.map(n => `
+                  <button class="quick-num ${Number(modal.qty) === n ? 'active' : ''}" onclick="setModalQty('${phoneId}', ${n})">${n}</button>
+                `).join('')}
+              </div>
+
+              <div style="font-size:14px; font-weight:800; color:var(--text-secondary); margin-bottom:6px;">选择单位（${isWeight ? '按半斤/半两微调' : '按整数量微调'}）：</div>
+              <div class="unit-grid">
+                ${UNITS.map(u => `
+                  <button class="unit-btn ${modal.unit === u ? 'active' : ''}" onclick="setModalUnit('${phoneId}', '${u}')">${u}</button>
+                `).join('')}
+              </div>
+
+              <div style="font-size:14px; font-weight:800; color:var(--text-secondary); margin-bottom:6px;">可选备注（给爷爷的提醒，可再点取消）：</div>
+              <div class="chip-row">
+                ${QUICK_NOTES.map(ch => {
+                  const active = noteParts.includes(ch);
+                  return `<button class="note-chip ${active ? 'active' : ''}" onclick="toggleQuickNote('${phoneId}', '${ch}')">${active ? '✓ ' : '+ '}${ch}</button>`;
+                }).join('')}
+              </div>
+              <input class="big-input" type="text" placeholder="可不填，例如：挑嫩一点" value="${escapeHtml(modal.note)}"
+                     oninput="phones['${phoneId}'].modal.note = this.value" />
+
+              <div class="modal-btn-row">
+                <button class="giant-btn outline" onclick="closeModal('${phoneId}')">取消</button>
+                ${modal.cartId ? `<button class="giant-btn red" style="flex:0.85;" onclick="removeFromCart('${phoneId}', '${modal.cartId}'); closeModal('${phoneId}')">移出</button>` : ''}
+                <button class="giant-btn green" onclick="confirmQtyModal('${phoneId}')">${modal.cartId ? (modal.wasBought ? '✓ 重新加入待买' : '✓ 保存修改') : '✓ 加入购物车'}</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (modal.type === 'confirmClear') {
+        const isAll = modal.mode === 'all';
+        return `
+          <div class="phone-modal-mask open" onclick="if(event.target===this) closeModal('${phoneId}')">
+            <div class="phone-modal">
+              <div class="modal-title">${isAll ? '确定要清空整个购物车吗？' : '清除已买好的菜品？'}</div>
+              <div class="modal-sub" style="font-size:15.5px; line-height:1.55;">
+                ${isAll
+                  ? `购物车里目前共有 <b>${modal.count} 样</b>菜。清空后爷爷手机上的今日清单也会一起清空，方便明天重新列单。`
+                  : `将从购物车中清除 <b>${modal.count} 样</b>已经买好的菜，没买的菜会继续保留。`}
+              </div>
+              <div class="modal-btn-row">
+                <button class="giant-btn outline" onclick="closeModal('${phoneId}')">先不清空</button>
+                <button class="giant-btn red" onclick="executeClearCart('${phoneId}')">确定清空</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (modal.type === 'confirmDeleteFridge') {
+        return `
+          <div class="phone-modal-mask open" onclick="if(event.target===this) closeModal('${phoneId}')">
+            <div class="phone-modal">
+              <div class="modal-title">把「${escapeHtml(modal.name)}」移出冰箱库存？</div>
+              <div class="modal-sub" style="font-size:15.5px; line-height:1.55;">
+                移出后它不会再占冰箱列表位置；以后哪天又买了，随时在 <b>570 种内置菜名库</b> 里搜出来放回冰箱即可。
+              </div>
+              <div class="modal-btn-row">
+                <button class="giant-btn outline" onclick="closeModal('${phoneId}')">取消</button>
+                <button class="giant-btn red" onclick="executeDeleteFridge()">确定移出</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (modal.type === 'customItem') {
+        return `
+          <div class="phone-modal-mask open" onclick="if(event.target===this) closeModal('${phoneId}')">
+            <div class="phone-modal">
+              <div class="modal-title">${modal.targetMode === 'library' ? '自建菜名放进冰箱' : '添加新菜到购物车'}</div>
+              <div class="modal-sub">可直接打字、手写，或点按钮语音说菜名</div>
+
+              <div style="display:flex; gap:8px; margin-bottom:10px;">
+                <input class="big-input" style="margin-bottom:0; flex:1;" type="text" placeholder="输入菜名，如：油麦菜"
+                       value="${escapeHtml(modal.name)}"
+                       oninput="phones['${phoneId}'].modal.name = this.value" />
+                <button class="top-btn" style="background:#FFF3E0; border-color:#FFB74D; color:#E65100;"
+                        onclick="simulateVoiceInput('${phoneId}')">🎙 语音</button>
+              </div>
+
+              <div style="font-size:14px; font-weight:800; color:var(--text-secondary); margin-bottom:6px;">所属分类：</div>
+              <div class="filter-strip" style="padding:0 0 10px 0; border:none;">
+                ${CATEGORIES.map(c => `
+                  <button class="filter-pill ${modal.category === c ? 'active' : ''}"
+                          onclick="phones['${phoneId}'].modal.category='${c}'; renderPhone('${phoneId}')">${c}</button>
+                `).join('')}
+              </div>
+
+              <div style="font-size:14px; font-weight:800; color:var(--text-secondary); margin-bottom:6px;">常用单位：</div>
+              <div class="unit-grid">
+                ${UNITS.map(u => `
+                  <button class="unit-btn ${modal.defaultUnit === u ? 'active' : ''}"
+                          onclick="phones['${phoneId}'].modal.defaultUnit='${u}'; renderPhone('${phoneId}')">${u}</button>
+                `).join('')}
+              </div>
+
+              ${modal.targetMode === 'cart' ? `
+                <div class="check-row ${modal.addToFridge ? 'checked' : ''}"
+                     onclick="phones['${phoneId}'].modal.addToFridge = !phones['${phoneId}'].modal.addToFridge; renderPhone('${phoneId}')">
+                  <span class="check-box-vis">${modal.addToFridge ? '✓' : ''}</span>
+                  <span>同时记录到「冰箱库存」里（不勾则只加购物车）</span>
+                </div>
+              ` : ''}
+
+              <div class="modal-btn-row">
+                <button class="giant-btn outline" onclick="closeModal('${phoneId}')">取消</button>
+                <button class="giant-btn green" onclick="confirmCustomItem('${phoneId}')">
+                  ${modal.targetMode === 'library' ? '放进冰箱库存' : '下一步：填数量'}
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `<div class="phone-modal-mask"></div>`;
+    }
+
+    // ======================== 电脑端调试条控制 ========================
+    function setViewMode(mode) {
+      uiPrefs.viewMode = mode;
+      document.getElementById('viewDual').classList.toggle('active', mode === 'dual');
+      document.getElementById('viewGrandma').classList.toggle('active', mode === 'grandma');
+      document.getElementById('viewGrandpa').classList.toggle('active', mode === 'grandpa');
+
+      document.getElementById('wrapGrandma').classList.toggle('hidden', mode === 'grandpa');
+      document.getElementById('wrapGrandpa').classList.toggle('hidden', mode === 'grandma');
+      document.getElementById('syncBridge').classList.toggle('hidden', mode !== 'dual');
+    }
+
+    function toggleCompactMode() {
+      document.body.classList.toggle('compact-phones');
+      document.getElementById('toggleCompact').classList.toggle('active', document.body.classList.contains('compact-phones'));
+    }
+
+    function setFontTier(tier) {
+      uiPrefs.fontTier = tier;
+      localStorage.setItem('jlcl_font', String(tier));
+      const scales = [0.92, 1.0, 1.13];
+      document.documentElement.style.setProperty('--font-scale', String(scales[tier]));
+      [0, 1, 2].forEach(i => {
+        const b = document.getElementById('fontBtn' + i);
+        if (b) b.classList.toggle('active', i === tier);
+      });
+      renderAll();
+    }
+
+    function setSpeechRate(idx, phoneId) {
+      uiPrefs.speechRate = idx;
+      localStorage.setItem('jlcl_rate', String(idx));
+      if (currentAudio) {
+        currentAudio.playbackRate = SPEECH_RATES[idx].rate;
+      }
+      renderAll();
+      showToast(phoneId, `已切换语速：${SPEECH_RATES[idx].label}`);
+    }
+
+    function setGrandpaOffline(offline) {
+      grandpaOffline = offline;
+      document.getElementById('netOnline').classList.toggle('active', !offline);
+      document.getElementById('netOffline').classList.toggle('active', offline);
+
+      if (!offline) {
+        // 联网恢复：把离线期间爷爷的勾选合并回云端，再拉取最新云端数据
+        let syncedCount = 0;
+        grandpaPendingChecks.forEach(chg => {
+          const target = cloudData.cart.find(c => c.id === chg.cartId);
+          if (target) {
+            target.bought = chg.bought;
+            cloudData.cartModifiedFromDemo = true;
+            syncedCount++;
+          }
+        });
+        grandpaPendingChecks = [];
+        if (syncedCount > 0) {
+          saveAndSync(`爷爷恢复网络，自动回传了 ${syncedCount} 条买菜勾选`, 'grandpa');
+          showToast('grandpa', `☁️ 网络已恢复，已同步 ${syncedCount} 条离线勾选`);
+          showToast('grandma', `☁️ 收到爷爷刚回传的 ${syncedCount} 条已买记录`);
+        } else {
+          grandpaCachedData = JSON.parse(JSON.stringify(cloudData));
+          pulseSyncBridge('爷爷端恢复连网');
+          renderAll();
+          showToast('grandpa', '☁️ 网络已恢复，已同步奶奶最新清单');
+        }
+      } else {
+        grandpaCachedData = JSON.parse(JSON.stringify(cloudData));
+        renderAll();
+        showToast('grandpa', '📵 已切到菜市场断网离线模式');
+      }
+    }
+
+    function resetDemoData() {
+      stopSpeech();
+      localStorage.removeItem(STORAGE_KEY);
+      cloudData = createInitialData();
+      grandpaCachedData = JSON.parse(JSON.stringify(cloudData));
+      grandpaPendingChecks = [];
+      setGrandpaOffline(false);
+      phones.grandma.page = 'home';
+      phones.grandma.history = ['home'];
+      phones.grandma.fridgeManageMode = false;
+      phones.grandma.scrollMap = {};
+      phones.grandma.modal = null;
+      phones.grandpa.page = 'home';
+      phones.grandpa.history = ['home'];
+      phones.grandpa.scrollMap = {};
+      phones.grandpa.modal = null;
+      renderAll();
+      showToast('grandma', '已恢复初始演示数据');
+    }
+
+    // 初始化：在较窄屏幕自动启用紧凑尺寸让双机更好排版
+    if (window.innerWidth < 1260) {
+      document.body.classList.add('compact-phones');
+      document.getElementById('toggleCompact').classList.add('active');
+    }
+    setFontTier(uiPrefs.fontTier);
+    setViewMode('dual');
+  </script>
+</body>
+</html>
